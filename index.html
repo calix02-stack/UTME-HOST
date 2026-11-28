@@ -8594,6 +8594,44 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 
 </head>
 <body>
+<style id="mu-intro-css">
+#mu-intro{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 36%,#0E9A60 0%,#08502F 55%,#04271A 100%);color:#fff;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .5s ease,transform .5s ease}
+#mu-intro.out{opacity:0;transform:scale(1.05);pointer-events:none}
+#mu-intro .mi-glow{position:absolute;top:50%;left:50%;width:300px;height:300px;margin:-190px 0 0 -150px;border-radius:50%;background:radial-gradient(circle,rgba(255,178,36,.32),rgba(255,178,36,0) 65%);animation:miGlow 2.4s ease-in-out both}
+#mu-intro svg{position:relative;width:128px;height:128px;overflow:visible;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+#mu-intro .mi-fill{fill:#0B8A55;opacity:0;animation:miFade .6s ease .55s forwards}
+#mu-intro .mi-ring{fill:none;stroke:#FFB224;stroke-width:3;stroke-dasharray:100;stroke-dashoffset:100;animation:miDraw 1s cubic-bezier(.6,0,.2,1) .1s forwards}
+#mu-intro .mi-peak{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100;animation:miDraw .9s cubic-bezier(.6,0,.2,1) .7s forwards}
+#mu-intro .mi-dot{fill:#FFB224;stroke:#063B2B;stroke-width:1.5;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:miPop .45s cubic-bezier(.3,1.7,.5,1) 1.5s forwards}
+#mu-intro h1{margin:22px 0 0;font-size:40px;font-weight:900;letter-spacing:-.02em;line-height:1;opacity:0;transform:translateY(14px);animation:miUp .6s ease 1.2s forwards}
+#mu-intro h1 b{color:#FFB224;font-weight:900}
+#mu-intro .mi-rule{height:3px;width:0;border-radius:3px;background:#FFB224;margin:12px 0 10px;animation:miRule .5s ease 1.5s forwards}
+#mu-intro p{margin:0;font-size:14px;letter-spacing:.03em;color:rgba(255,255,255,.82);opacity:0;animation:miFade .6s ease 1.7s forwards;text-align:center;padding:0 24px}
+#mu-intro .mi-load{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:140px;margin-left:-70px;text-align:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+#mu-intro .mi-load i{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin-bottom:9px;overflow:hidden}
+#mu-intro .mi-load i:after{content:"";display:block;height:100%;width:0;background:#FFB224;border-radius:4px;animation:miBar 2.3s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes miDraw{to{stroke-dashoffset:0}}
+@keyframes miFade{to{opacity:1}}
+@keyframes miPop{to{transform:scale(1)}}
+@keyframes miUp{to{opacity:1;transform:none}}
+@keyframes miRule{to{width:56px}}
+@keyframes miBar{to{width:100%}}
+@keyframes miGlow{0%{opacity:0;transform:scale(.6)}60%{opacity:1}100%{opacity:.8;transform:scale(1.1)}}
+</style>
+<div id="mu-intro" aria-hidden="true"><div class="mi-glow"></div>
+<svg viewBox="0 0 100 100"><circle class="mi-fill" cx="50" cy="50" r="47"/><circle class="mi-ring" cx="50" cy="50" r="47" pathLength="100"/><path class="mi-peak" d="M18 74 L34 32 L50 54 L68 22 L84 74" pathLength="100"/><circle class="mi-dot" cx="68" cy="22" r="6"/></svg>
+<h1>My<b>UTME</b></h1><div class="mi-rule"></div><p>Show up prepared. Score what you're worth.</p>
+<div class="mi-load"><i></i>Getting ready</div></div>
+<script>
+(function(){
+  var sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/[?&]intro=1/.test(location.search)}catch(e){}
+  var el=document.getElementById('mu-intro');
+  if(!sa){if(el&&el.parentNode){el.parentNode.removeChild(el)}var c=document.getElementById('mu-intro-css');if(c&&c.parentNode)c.parentNode.removeChild(c);return}
+  setTimeout(function(){window.__muIntroFired=true;try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}},2300);
+  setTimeout(function(){if(!el)return;el.className='out';setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},600)},2700);
+})();
+</script>
+
 <!-- This app is a JS-rendered single page app, so the two blocks below
      exist purely for SEO/crawlability: real, keyword-rich text that's
      present in the raw HTML before any JavaScript runs. The moment the
@@ -32874,7 +32912,14 @@ if ("serviceWorker" in navigator) {
 async function loadTopics(subjectId) {
     loadTopicNotes(subjectId);
     try {
-        const topics = await window.OfflineDB.getTopicsOffline(subjectId);
+        let topics = await window.OfflineDB.getTopicsOffline(subjectId);
+        // Self-heal: nothing saved on the phone for this subject yet, so download it once.
+        if ((!topics || topics.length === 0) && isOnline() && typeof window.OfflineDB.ensureSubjectLocal === 'function') {
+            try {
+                await withNetworkTimeout(window.OfflineDB.ensureSubjectLocal(subjectId), 30000, 'Topic download');
+                topics = await window.OfflineDB.getTopicsOffline(subjectId);
+            } catch (healErr) { console.warn('Topic download error:', healErr); }
+        }
         // Attach a real question_count to each topic — without this the
         // topic picker always showed "0 Qs" regardless of how many
         // questions actually existed, for every subject.
@@ -33956,5 +34001,115 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
 .sb-note{margin:4px 0 0!important}
 @media (max-height:780px){.sb-empty .sb-orb{display:none!important}}
 </style>
+<style id="mu-ob-css">
+#mu-ob{position:fixed;inset:0;z-index:2147483000;background:#07120D;color:#fff;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#mu-ob .ob-slide{position:absolute;inset:0;opacity:0;transition:opacity .55s ease;pointer-events:none}
+#mu-ob .ob-slide.on{opacity:1}
+#mu-ob .s1{background:linear-gradient(180deg,rgba(7,18,13,.25) 0%,rgba(7,18,13,.9) 64%,#07120D 100%),url(onboard-1.jpg) center/cover no-repeat,radial-gradient(90% 60% at 50% 24%,#14A064,#073D28 70%,#07120D)}
+#mu-ob .s2{background:linear-gradient(180deg,rgba(7,18,13,.25) 0%,rgba(7,18,13,.9) 64%,#07120D 100%),url(onboard-2.jpg) center/cover no-repeat,radial-gradient(90% 60% at 50% 24%,#C98A12,#4A3308 70%,#07120D)}
+#mu-ob .s3{background:linear-gradient(180deg,rgba(7,18,13,.25) 0%,rgba(7,18,13,.9) 64%,#07120D 100%),url(onboard-3.jpg) center/cover no-repeat,radial-gradient(90% 60% at 50% 24%,#1A8FB0,#08354A 70%,#07120D)}
+#mu-ob .ob-art{position:absolute;top:15%;left:50%;width:210px;height:210px;margin-left:-105px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.2),rgba(255,255,255,.05) 62%,transparent 70%);border:1.5px solid rgba(255,255,255,.22)}
+#mu-ob .has-photo .ob-art,#mu-ob .has-photo .ob-chip{display:none}
+#mu-ob .ob-art svg{width:92px;height:92px;color:#fff;stroke-width:1.6}
+#mu-ob .on .ob-art{animation:obFloat 3.6s ease-in-out infinite}
+#mu-ob .ob-chip{position:absolute;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:13px;font-weight:700;letter-spacing:.02em}
+#mu-ob .c1{top:12%;left:9%}#mu-ob .c2{top:33%;right:7%}
+#mu-ob .on .c1{animation:obFloat 3s ease-in-out infinite}#mu-ob .on .c2{animation:obFloat 3.4s ease-in-out .5s infinite}
+#mu-ob .ob-txt{position:absolute;left:24px;right:24px;bottom:calc(176px + env(safe-area-inset-bottom,0px))}
+#mu-ob .on .ob-txt{animation:obUp .6s ease both}
+#mu-ob h2{margin:0 0 12px;font-size:40px;line-height:1.02;font-weight:900;letter-spacing:-.01em;text-transform:uppercase}
+#mu-ob h2 em{font-style:normal;color:#FFB224}
+#mu-ob .ob-txt p{margin:0;font-size:16.5px;line-height:1.5;color:rgba(255,255,255,.76)}
+#mu-ob .ob-bars{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:22px;right:22px;display:flex;gap:10px;z-index:3}
+#mu-ob .ob-bar{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden}
+#mu-ob .ob-bar i{display:block;height:100%;width:0;background:#2ED573}
+#mu-ob .ob-bar.done i{width:100%}
+#mu-ob .ob-bar.on i{animation:obFill 4.5s linear forwards}
+#mu-ob .ob-btns{position:absolute;left:22px;right:22px;bottom:calc(26px + env(safe-area-inset-bottom,0px));z-index:3}
+#mu-ob .ob-btns button{display:block;width:100%;height:56px;border:0;border-radius:6px;font:800 15px Roboto,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#mu-ob .ob-btns button:active{transform:scale(.98)}
+#mu-ob .ob-signup{background:#0B8A55;color:#fff;margin-bottom:12px}
+#mu-ob .ob-login{background:#F2F2F2;color:#0B1A12}
+#mu-ob .ob-guest{height:40px!important;margin-top:8px;background:none;color:rgba(255,255,255,.7);font-size:12px!important;letter-spacing:.1em!important}
+@keyframes obFill{from{width:0}to{width:100%}}
+@keyframes obFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes obUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+</style>
+<script>
+(function(){
+  var DUR=4500,cur=0,timer=null,ob=null,sx=0,sy=0,swiped=false,gone=false;
+  var S=[
+    {i:'target',a:'Timed exams',b:'Q 7 of 60',h:'Practice like the <em>real exam</em>',p:'Timed UTME CBT with 50,000+ past questions across every subject, just like exam day.'},
+    {i:'bookopen',a:'Topic notes',b:'Step by step',h:'Learn from <em>every mistake</em>',p:'Topic practice with notes, clear explanations and progress tracking for each subject.'},
+    {i:'wifioff',a:'No data needed',b:'Works offline',h:'Study anywhere, <em>even offline</em>',p:'Load your questions once, then practise with no data, no network and no stress.'}
+  ];
+  function ic(n){try{return svg(n,92)}catch(e){return ''}}
+  function hasSession(){try{for(var i=0;i<localStorage.length;i++){if(/^sb-.*-auth-token$/.test(localStorage.key(i)))return true}}catch(e){}return false}
+  function should(){
+    try{
+      var forced=/[?&]onboarding=1/.test(location.search);
+      var sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+      if(!sa&&!forced)return false;
+      if(!forced&&((location.search&&!/^\?install=1$/.test(location.search))||location.hash))return false;
+      if(/^\/(login|signup|privacy|terms)/.test(location.pathname))return false;
+      if(state&&(state.authUser||state.legal||state.showLogin||state.showSignup||state.showReset||state.isGuestMock))return false;
+      if(hasSession())return false;
+      return true;
+    }catch(e){return false}
+  }
+  function go(i){
+    if(!ob)return;
+    cur=(i+S.length)%S.length;
+    var sl=ob.querySelectorAll('.ob-slide'),br=ob.querySelectorAll('.ob-bar');
+    for(var k=0;k<S.length;k++){
+      sl[k].className='ob-slide s'+(k+1)+(sl[k].getAttribute('data-photo')?' has-photo':'')+(k===cur?' on':'');
+      br[k].className='ob-bar'+(k<cur?' done':'');
+    }
+    void ob.offsetWidth;
+    br[cur].className='ob-bar on';
+    clearTimeout(timer);timer=setTimeout(function(){go(cur+1)},DUR);
+  }
+  function close(){
+    gone=true;clearTimeout(timer);clearInterval(watch);
+    if(ob&&ob.parentNode)ob.parentNode.removeChild(ob);
+    var c=document.getElementById('mu-ob-css');if(c&&c.parentNode)c.parentNode.removeChild(c);
+    ob=null;
+  }
+  function act(kind){
+    close();
+    try{
+      state.lpEntered=true;state.showLogin=(kind==='login');state.showSignup=(kind==='signup');
+      if(kind!=='guest'){try{syncUrlForAuth(kind)}catch(e){}}
+      render();
+    }catch(e){}
+  }
+  function mount(){
+    if(ob||gone||!should())return;
+    ob=document.createElement('div');ob.id='mu-ob';
+    var h='<div class="ob-bars"><div class="ob-bar"><i></i></div><div class="ob-bar"><i></i></div><div class="ob-bar"><i></i></div></div>';
+    S.forEach(function(s,k){
+      h+='<div class="ob-slide s'+(k+1)+'"><div class="ob-art">'+ic(s.i)+'</div><div class="ob-chip c1">'+s.a+'</div><div class="ob-chip c2">'+s.b+'</div><div class="ob-txt"><h2>'+s.h+'</h2><p>'+s.p+'</p></div></div>';
+    });
+    h+='<div class="ob-btns"><button class="ob-signup" data-ob="signup">Create an account</button><button class="ob-login" data-ob="login">Log in</button><button class="ob-guest" data-ob="guest">Continue as guest</button></div>';
+    ob.innerHTML=h;
+    document.body.appendChild(ob);
+    S.forEach(function(s,k){var im=new Image();im.onload=function(){if(!ob)return;var el=ob.querySelectorAll('.ob-slide')[k];el.setAttribute('data-photo','1');el.className+=' has-photo'};im.src='onboard-'+(k+1)+'.jpg'});
+    ob.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;swiped=false},{passive:true});
+    ob.addEventListener('touchend',function(e){var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)){swiped=true;go(dx<0?cur+1:cur-1)}},{passive:true});
+    ob.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('[data-ob]');
+      if(b){act(b.getAttribute('data-ob'));return}
+      if(swiped){swiped=false;return}
+      go(e.clientX<window.innerWidth*0.3?cur-1:cur+1);
+    });
+    go(0);
+  }
+  var watch=setInterval(function(){try{if(ob&&(state.authUser||state.showLogin||state.showSignup))close()}catch(e){}},400);
+  function start(){mount()}
+  if(window.__muIntroFired||!document.getElementById('mu-intro'))start();
+  else window.addEventListener('mu-intro-ending',start);
+})();
+</script>
+
 </body>
 </html>

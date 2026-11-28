@@ -716,6 +716,51 @@
         }));
     };
 
+    // ---- First-time subject download ----
+    // index.html (cacheAllDataForOffline, and loadTopics as a safety net) calls
+    // this to save one subject's FULL export on the phone: questions, passages,
+    // topics and topic questions. Additive (never deletes), so it is safe to
+    // call repeatedly. Resolves { ok: true, count } on success (a subject with
+    // no file yet counts as ok), or { ok: false, error } on a network/HTTP/db
+    // failure. Never rejects.
+    OfflineDB.ensureSubjectLocal = function (subjectId) {
+        return fetchSubjectFile(subjectId).then(function (file) {
+            if (file.notFound) return { ok: true, count: 0, notFound: true };
+            var questions = (file.questions || []).map(function (q) {
+                var copy = Object.assign({}, q);
+                if (!copy.id) copy.id = uid();
+                copy.subject_id = subjectId;
+                return copy;
+            });
+            var passages = (file.passages || []).map(function (p) {
+                var copy = Object.assign({}, p, { subject_id: p.subject_id || subjectId });
+                copy.id = copy.subject_id + '_' + copy.mode + '_' + copy.batch_number;
+                return copy;
+            });
+            var topics = (file.topics || []).map(function (t) {
+                var copy = Object.assign({}, t, { subject_id: subjectId });
+                if (!copy.id) copy.id = uid();
+                return copy;
+            });
+            var topicQuestions = (file.topic_questions || []).map(function (tq) {
+                var copy = Object.assign({}, tq);
+                if (!copy.id) copy.id = uid();
+                return copy;
+            });
+            // Topics first, so Topic Practice works even if a later store fails.
+            return storePutAll('topics', topics)
+                .then(function () { return storePutAll('topic_questions', topicQuestions); })
+                .then(function () { return storePutAll('passages', passages); })
+                .then(function () { return storePutAll('questions', questions); })
+                .then(function () {
+                    return { ok: true, count: questions.length, topics: topics.length };
+                });
+        }).catch(function (e) {
+            reportDiagnostic('ensureSubjectLocal failed for ' + subjectId, { error: e && e.message });
+            return { ok: false, error: e && e.message };
+        });
+    };
+
     // Expose the real implementation. index.html's readiness shim
     // (in the inline <script> above this one) is listening for this
     // assignment and will forward any queued calls automatically.
