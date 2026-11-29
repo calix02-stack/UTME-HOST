@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v104';
+const CACHE_NAME = 'myutme-cache-v106';
 const CACHE_PREFIX = 'myutme-cache-';
 
 const APP_SHELL = [
