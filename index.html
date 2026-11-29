@@ -8665,26 +8665,49 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 </head>
 <body>
 <style id="mu-intro-css">
-#mu-intro{position:fixed;inset:0;z-index:2147483600;background:linear-gradient(180deg,#0A0E0C 0%,#0E1512 55%,#12221A 100%);color:#fff;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .45s ease}
-#mu-intro.out{opacity:0;pointer-events:none}
-#mu-intro .mi-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:64px;text-align:center}
-#mu-intro .mi-logo{width:116px;height:116px;animation:miBreath 2s ease-in-out infinite}
-#mu-intro .mi-logo svg{display:block;width:116px;height:116px}
-#mu-intro h1{margin:38px 0 0;font-size:30px;font-weight:700;letter-spacing:.01em;color:#2ED573;line-height:1.1}
-#mu-intro .mi-tag{margin:14px 24px 0;font-size:16px;color:rgba(255,255,255,.72);letter-spacing:.01em}
-#mu-intro .mi-dots{display:flex;gap:12px;margin-top:46px}
-#mu-intro .mi-dots i{display:block;width:9px;height:9px;border-radius:50%;background:#2ED573;animation:miDot 1.2s ease-in-out infinite}
-#mu-intro .mi-dots i:nth-child(2){animation-delay:.2s}
-#mu-intro .mi-dots i:nth-child(3){animation-delay:.4s}
-#mu-intro .mi-foot{position:absolute;left:24px;right:24px;bottom:calc(40px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;letter-spacing:.08em;color:rgba(255,255,255,.42)}
-@keyframes miBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-@keyframes miDot{0%,100%{transform:scale(.6);opacity:.35}50%{transform:scale(1.25);opacity:1}}
+#mu-intro{position:fixed;inset:0;z-index:2147483600;overflow:hidden;background:radial-gradient(120% 80% at 50% 38%,#12301f 0%,#0a1912 45%,#050b08 100%);color:#fff;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .6s ease,transform .6s ease;-webkit-tap-highlight-color:transparent}
+#mu-intro.out{opacity:0;transform:scale(1.06);pointer-events:none}
+#mu-intro:before{content:"";position:absolute;inset:-20%;background:conic-gradient(from 0deg at 50% 40%,transparent 0 70%,rgba(46,213,115,.10) 80%,transparent 90%);animation:miSpin 9s linear infinite}
+#mu-intro .mi-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:34px 34px;-webkit-mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 65%);mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 65%);animation:miFade 1.2s ease both}
+#mu-intro .mi-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:48px;text-align:center}
+#mu-intro .mi-logo{position:relative;width:120px;height:120px;animation:miLogo 1.1s cubic-bezier(.2,1.4,.4,1) .1s both}
+#mu-intro .mi-logo svg{display:block;width:120px;height:120px;overflow:visible}
+#mu-intro .mi-ring{fill:none;stroke:#FFD35A;stroke-width:4;stroke-dasharray:290;stroke-dashoffset:290;animation:miDraw 1.1s ease .2s forwards}
+#mu-intro .mi-peak{stroke-dasharray:140;stroke-dashoffset:140;animation:miDraw 1s ease .9s forwards}
+#mu-intro .mi-dot{transform-origin:68px 22px;animation:miPop .6s cubic-bezier(.2,1.6,.4,1) 1.7s both}
+#mu-intro .mi-rip{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(46,213,115,.55);opacity:0;animation:miRip 2.6s ease-out infinite}
+#mu-intro .mi-rip.r2{animation-delay:.9s}#mu-intro .mi-rip.r3{animation-delay:1.8s}
+#mu-intro .mi-word{display:flex;justify-content:center;margin-top:34px;font-size:clamp(46px,15vw,64px);font-weight:900;letter-spacing:-.02em;line-height:1;position:relative}
+#mu-intro .mi-word:after{content:"";position:absolute;inset:-6px -10px;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);background-size:250% 100%;background-position:150% 0;mix-blend-mode:overlay;animation:miShine 1.4s ease 2.6s 2 both;pointer-events:none}
+#mu-intro .mi-l{display:inline-block;opacity:0;color:#fff;will-change:transform,opacity;text-shadow:0 6px 30px rgba(46,213,115,.25);animation:miLetter .95s cubic-bezier(.2,1.2,.3,1) var(--d) both,miBreak 1.5s cubic-bezier(.3,1.5,.4,1) var(--b) both}
+#mu-intro .mi-l.g{color:#2ED573}
+#mu-intro .mi-bar{width:0;height:5px;border-radius:5px;margin-top:14px;background:linear-gradient(90deg,#FFB224,#FFD35A);animation:miBar .9s ease 2.3s forwards}
+#mu-intro .mi-tag{margin:18px 28px 0;font-size:16px;color:rgba(255,255,255,.8);letter-spacing:.01em;min-height:24px}
+#mu-intro .mi-tag span{display:inline-block;opacity:0;transform:translateY(10px);animation:miWord .5s ease forwards}
+#mu-intro .mi-p{position:absolute;border-radius:50%;background:#2ED573;opacity:0;animation:miFloat var(--t) ease-in-out var(--dl) infinite}
+#mu-intro .mi-foot{position:absolute;left:24px;right:24px;bottom:calc(52px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;letter-spacing:.14em;color:rgba(255,255,255,.5);animation:miFade 1s ease 3s both}
+#mu-intro .mi-skip{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px;letter-spacing:.1em;color:rgba(255,255,255,.38);animation:miFade 1s ease 1.2s both,miBlink 2s ease-in-out 2.4s infinite}
+#mu-intro .mi-prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,#0B8A55,#2ED573,#FFD35A);transform-origin:left;transform:scaleX(0);animation:miProg 5.6s linear forwards}
+@keyframes miSpin{to{transform:rotate(360deg)}}
+@keyframes miFade{from{opacity:0}to{opacity:1}}
+@keyframes miBlink{0%,100%{opacity:.38}50%{opacity:.8}}
+@keyframes miLogo{from{opacity:0;transform:scale(0) rotate(-200deg)}to{opacity:1;transform:none}}
+@keyframes miDraw{to{stroke-dashoffset:0}}
+@keyframes miPop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes miRip{0%{opacity:.8;transform:scale(.9)}100%{opacity:0;transform:scale(3.2)}}
+@keyframes miLetter{0%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.1);filter:blur(10px)}55%{opacity:1;transform:translate(0,-14px) rotate(0) scale(1.3);filter:blur(0)}75%{transform:translate(0,3px) scale(.94)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes miBreak{0%{transform:none}30%{transform:translate(var(--bx),var(--by)) rotate(var(--br)) scale(.75);opacity:.6}100%{transform:none;opacity:1}}
+@keyframes miShine{to{background-position:-50% 0}}
+@keyframes miBar{to{width:min(60vw,240px)}}
+@keyframes miWord{to{opacity:1;transform:none}}
+@keyframes miFloat{0%{opacity:0;transform:translateY(20px) scale(.5)}30%{opacity:.8}100%{opacity:0;transform:translateY(-120px) scale(1)}}
+@keyframes miProg{to{transform:scaleX(1)}}
 </style>
-<div id="mu-intro" aria-hidden="true"><div class="mi-wrap">
-<div class="mi-logo"><svg viewBox="0 0 100 100"><defs><radialGradient id="mig" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#14A064"/><stop offset="1" stop-color="#075A37"/></radialGradient><linearGradient id="mir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD35A"/><stop offset="1" stop-color="#E29A0E"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#mig)" stroke="url(#mir)" stroke-width="4"/><path d="M18 74 L34 32 L50 54 L68 22 L84 74" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="68" cy="22" r="6.5" fill="url(#mir)"/></svg></div>
-<h1>MyUTME</h1><div class="mi-tag">Show up prepared. Score what you're worth.</div>
-<div class="mi-dots"><i></i><i></i><i></i></div></div>
-<div class="mi-foot">JAMB &middot; WAEC &middot; NECO PRACTICE</div></div>
+<div id="mu-intro" aria-hidden="true"><div class="mi-grid"></div><div class="mi-wrap">
+<div class="mi-logo"><i class="mi-rip"></i><i class="mi-rip r2"></i><i class="mi-rip r3"></i><svg viewBox="0 0 100 100"><defs><radialGradient id="mig" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#14A064"/><stop offset="1" stop-color="#075A37"/></radialGradient><linearGradient id="mir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD35A"/><stop offset="1" stop-color="#E29A0E"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#mig)"/><circle class="mi-ring" cx="50" cy="50" r="46"/><path class="mi-peak" d="M18 74 L34 32 L50 54 L68 22 L84 74" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle class="mi-dot" cx="68" cy="22" r="6.5" fill="url(#mir)"/></svg></div>
+<div class="mi-word" id="mi-word"></div><div class="mi-bar"></div>
+<div class="mi-tag" id="mi-tag"></div></div>
+<div class="mi-foot">JAMB &middot; WAEC &middot; NECO PRACTICE</div><div class="mi-skip">TAP ANYWHERE TO SKIP</div><div class="mi-prog"></div></div>
 <script>
 (function(){
   var el=document.getElementById('mu-intro'),css=document.getElementById('mu-intro-css');
@@ -8692,10 +8715,22 @@ html, body, .view { overscroll-behavior-y: auto !important; }
   var sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/[?&]intro=1/.test(location.search)}catch(e){}
   var recent=false;try{var t=+sessionStorage.getItem('mu_intro_t')||0;recent=!!t&&Date.now()-t<25000;if(!recent)sessionStorage.setItem('mu_intro_t',String(Date.now()))}catch(e){}
   if(!sa||recent){kill();if(sa)window.__muIntroFired=true;return}
-  var t0=Date.now(),loaded=document.readyState==='complete',ended=false;
-  function end(){if(ended)return;ended=true;window.__muIntroFired=true;try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}el.className='out';setTimeout(kill,600)}
-  function check(){if(ended)return;var d=Date.now()-t0;if((loaded&&d>=1300)||d>=3200)end();else setTimeout(check,100)}
+  function R(a,b){return Math.round(a+Math.random()*(b-a))}
+  // letters: M y U T M E  (My = white, UTME = green) - each flies in from a random spot, then they "break" apart and snap back
+  var w=document.getElementById('mi-word'),L='MyUTME'.split('');
+  L.forEach(function(c,i){
+    var s=document.createElement('span');s.className='mi-l'+(i>1?' g':'');s.textContent=c;
+    s.style.cssText='--d:'+(0.9+i*0.2).toFixed(2)+'s;--b:'+(3.3+i*0.07).toFixed(2)+'s;--x:'+R(-190,190)+'px;--y:'+R(-300,300)+'px;--r:'+R(-300,300)+'deg;--bx:'+R(-45,45)+'px;--by:'+R(-70,70)+'px;--br:'+R(-60,60)+'deg';
+    w.appendChild(s);
+  });
+  var tg=document.getElementById('mi-tag');
+  "Show up prepared. Score what you're worth.".split(' ').forEach(function(x,i){var s=document.createElement('span');s.textContent=x;s.style.animationDelay=(2.7+i*0.18).toFixed(2)+'s';tg.appendChild(s);tg.appendChild(document.createTextNode(' '))});
+  for(var k=0;k<18;k++){var p=document.createElement('i'),z=R(3,7);p.className='mi-p';p.style.cssText='left:'+R(4,96)+'%;top:'+R(45,95)+'%;width:'+z+'px;height:'+z+'px;--t:'+(R(30,60)/10)+'s;--dl:'+(R(0,30)/10)+'s'+(k%4===0?';background:#FFD35A':'');el.appendChild(p)}
+  var t0=Date.now(),loaded=document.readyState==='complete',ended=false,MIN=5600,MAX=9000;
+  function end(){if(ended)return;ended=true;window.__muIntroFired=true;try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}el.className='out';setTimeout(kill,700)}
+  function check(){if(ended)return;var d=Date.now()-t0;if((loaded&&d>=MIN)||d>=MAX)end();else setTimeout(check,100)}
   window.addEventListener('load',function(){loaded=true});
+  el.addEventListener('click',end);el.addEventListener('touchend',function(e){e.preventDefault();end()});
   setTimeout(check,100);
 })();
 </script>
@@ -9147,25 +9182,36 @@ async function subscribeToPush() {
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
         if (!state.authUser) return;
 
-        const permission = await Notification.requestPermission();
+        let permission = Notification.permission;
+        if (permission === 'default' && window.__muAskPush) { window.__muAskPush = false; permission = await Notification.requestPermission(); }
         if (permission !== "granted") return;
 
         const reg = await navigator.serviceWorker.ready;
+        const wantKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
         let sub = await reg.pushManager.getSubscription();
+        // A subscription made with a different key can never receive our pushes: replace it.
+        if (sub && sub.options && sub.options.applicationServerKey) {
+            const have = new Uint8Array(sub.options.applicationServerKey);
+            let same = have.length === wantKey.length;
+            for (let i = 0; same && i < have.length; i++) if (have[i] !== wantKey[i]) same = false;
+            if (!same) { try { await sub.unsubscribe(); } catch (_) {} sub = null; }
+        }
         if (!sub) {
-            sub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-            });
+            sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wantKey });
         }
 
+        // Save to the database on every new device/endpoint, and at least once a day,
+        // so a deleted or expired row is always restored.
         const _pk = 'pushEndpoint_' + state.authUser.id;
-        if (storage.get(_pk) === sub.endpoint) return; // already saved for this device: no request
+        const _tk = 'pushSavedAt_' + state.authUser.id;
+        const fresh = storage.get(_pk) === sub.endpoint && (Date.now() - (+storage.get(_tk) || 0)) < 24 * 3600 * 1000;
+        if (fresh) return;
         const _pr = await supabase.from("push_subscriptions").upsert({
             user_id: state.authUser.id,
             subscription: sub.toJSON(),
         }, { onConflict: "user_id" });
-        if (!_pr.error) storage.set(_pk, sub.endpoint);
+        if (_pr.error) console.warn("Push save error:", _pr.error);
+        else { storage.set(_pk, sub.endpoint); storage.set(_tk, String(Date.now())); }
     } catch (e) {
         console.warn("Push subscribe error:", e);
     }
@@ -34200,6 +34246,156 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
 </script>
 
 
+
+<style id="mu-extra-css">
+#mu-theme{display:none;place-items:center;padding:0;cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent;transition:transform .25s}
+#mu-theme:active{transform:scale(.88) rotate(25deg)}
+#mu-theme svg{width:18px;height:18px}
+#mu-theme.bar{width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:inherit}
+#mu-theme.land{width:36px;height:36px;margin-right:8px;border:1.5px solid rgba(255,255,255,.5);border-radius:50%;background:rgba(0,0,0,.25);color:#fff}
+#mu-theme.float{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:2147482000;width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);background:rgba(10,30,20,.7);color:#fff}
+.mu-sheet-bg{position:fixed;inset:0;z-index:2147482600;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;animation:muFade .25s ease}
+.mu-sheet-bg.mid{align-items:center;padding:20px}
+.mu-sheet{width:100%;max-width:440px;background:var(--card-bg,#fff);color:var(--ink,#10241A);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom,0px));font-family:Roboto,system-ui,sans-serif;animation:muUp .35s cubic-bezier(.2,1,.3,1);text-align:center;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+.mu-sheet-bg.mid .mu-sheet{border-radius:22px}
+.mu-sheet h3{margin:6px 0 6px;font-size:20px;font-weight:800}
+.mu-sheet p{margin:0 0 16px;font-size:14.5px;line-height:1.5;color:var(--muted,#5B6B60)}
+.mu-sheet button{display:block;width:100%;border:0;border-radius:14px;padding:14px;font:800 15px Roboto,system-ui;cursor:pointer;margin-top:10px}
+.mu-sheet .pri{background:#0B8A55;color:#fff}.mu-sheet .sec{background:transparent;color:var(--muted,#5B6B60);font-weight:600}
+.mu-cmp{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 14px}
+.mu-cmp>div{flex:1;text-align:center;font-size:12px;color:var(--muted,#5B6B60)}
+.mu-cmp img{width:64px;height:64px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 6px;background:#e6efe9}
+.mu-cmp b{display:block;font-size:14px;color:var(--ink,#10241A)}
+.mu-cmp .ar{flex:0 0 auto;font-size:24px;color:#0B8A55}
+@keyframes muFade{from{opacity:0}to{opacity:1}}@keyframes muUp{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+</style>
+<script id="mu-extra-js">
+(function(){
+  function $(t,h,c){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+  function LS(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+  function inExam(){try{return ['cbt-exam','exam-exam','topic-exam','lit-exam','mock-exam'].indexOf(state.view)!==-1}catch(e){return false}}
+
+  /* ============ DARK / NIGHT TOGGLE (top corner, every screen) ============ */
+  var SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 13.5A9 9 0 1 1 10.5 3a7 7 0 0 0 10.5 10.5z"/></svg>';
+  var tb=$('button',MOON);tb.id='mu-theme';tb.type='button';tb.setAttribute('aria-label','Toggle dark mode');
+  function paintTheme(){
+    var dark=document.documentElement.getAttribute('data-theme')==='dark';
+    var h=dark?SUN:MOON;if(tb.getAttribute('data-i')!==(dark?'s':'m')){tb.innerHTML=h;tb.setAttribute('data-i',dark?'s':'m')}
+    tb.title=dark?'Switch to day mode':'Switch to night mode';
+    var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#07120D':'#0A7B63');
+  }
+  tb.onclick=function(e){
+    e.stopPropagation();
+    var dark=document.documentElement.getAttribute('data-theme')!=='dark';
+    try{state.darkMode=dark}catch(x){}
+    try{storage.set('darkMode',dark?'true':'false');storage.set('themeUserChosen','true')}catch(x){}
+    if(dark)document.documentElement.setAttribute('data-theme','dark');else document.documentElement.removeAttribute('data-theme');
+    paintTheme();try{render()}catch(x){}
+  };
+  // The button lives INSIDE each screen's own top bar (never floating over other icons).
+  function place(){
+    paintTheme();
+    if(inExam()){tb.style.display='none';return}
+    var host=null,cls='',before=null,q=function(x){return document.querySelector(x)};
+    if(q('.auth-overlay')){cls='float'}
+    else if(q('.topbar-right')){host=q('.topbar-right');cls='bar';before=host.firstChild}
+    else if(q('.mw-bar')){host=q('.mw-bar');cls='land';before=host.querySelector('.mw-burger')||null}
+    else if(q('.gate-top')){host=q('.gate-top');cls='land'}
+    if(!cls){tb.style.display='none';return}
+    if(cls==='float'){if(tb.parentNode!==document.body)document.body.appendChild(tb)}
+    else if(tb.parentNode!==host||(before&&tb.nextSibling!==before&&before!==tb)||(!before&&host.lastChild!==tb)){host.insertBefore(tb,before===tb?null:before)}
+    if(tb.className!==cls)tb.className=cls;
+    tb.style.display='grid';
+  }
+  var raf=0;new MutationObserver(function(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;place()})}).observe(document.body,{childList:true,subtree:true});
+  place();setInterval(place,1500);
+
+  /* ============ NOTIFICATIONS: ask with a real tap ============ */
+  function pushSheet(){
+    if(!('Notification' in window)||!('serviceWorker' in navigator))return;
+    try{if(!state.authUser)return}catch(e){return}
+    var p=Notification.permission;
+    if(p==='granted'){try{window.__muAskPush=false;subscribeToPush()}catch(e){}return}
+    var last=+LS('mu_push_asked')||0;if(Date.now()-last<2*24*3600*1000)return;
+    var bg=$('div','','mu-sheet-bg');
+    var denied=p==='denied';
+    bg.innerHTML='<div class="mu-sheet"><div style="font-size:42px">🔔</div><h3>'+(denied?'Notifications are blocked':'Turn on notifications')+'</h3><p>'+(denied?'Open your phone Settings → Apps → MyUTME → Notifications and switch them on, so you get exam news, new questions and reminders.':'Get exam news, new questions and study reminders even when the app is closed.')+'</p>'+(denied?'':'<button class="pri" id="mu-pn-yes">Allow notifications</button>')+'<button class="sec" id="mu-pn-no">'+(denied?'OK':'Not now')+'</button></div>';
+    document.body.appendChild(bg);LS('mu_push_asked',String(Date.now()));
+    bg.querySelector('#mu-pn-no').onclick=function(){bg.remove()};
+    var y=bg.querySelector('#mu-pn-yes');
+    if(y)y.onclick=async function(){
+      window.__muAskPush=true;
+      try{await subscribeToPush()}catch(e){}
+      bg.remove();
+      if(Notification.permission==='granted'){try{var reg=await navigator.serviceWorker.ready;reg.showNotification('MyUTME',{body:'Notifications are on. You are all set!',icon:'icon-192.png',badge:'icon-192.png'})}catch(e){}}
+    };
+  }
+  var pt=setInterval(function(){try{if(state.authUser&&!inExam()){clearInterval(pt);setTimeout(pushSheet,2500)}}catch(e){}},1500);
+
+  /* ============ UPDATES: new-version popup, old/new icon + name, one-tap update ============ */
+  var shown=false,waiting=null;
+  function absUrl(u,base){try{return new URL(u,base).href}catch(e){return u}}
+  function toData(url){
+    return fetch(url+(url.indexOf('?')>-1?'&':'?')+'cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.blob()}).then(function(b){
+      return new Promise(function(res){var im=new Image(),u=URL.createObjectURL(b);im.onload=function(){try{var c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(im,0,0,96,96);res(c.toDataURL('image/png'))}catch(e){res(null)}URL.revokeObjectURL(u)};im.onerror=function(){res(null)};im.src=u})
+    }).catch(function(){return null});
+  }
+  function readManifest(){
+    var link=document.querySelector('link[rel="manifest"]');var mu=absUrl(link?link.getAttribute('href'):'manifest.json',location.href);
+    return fetch(mu+(mu.indexOf('?')>-1?'&':'?')+'cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(m){
+      var ic=(m.icons||[]).slice().sort(function(a,b){return (parseInt(b.sizes)||0)-(parseInt(a.sizes)||0)});
+      var pick=ic.filter(function(i){return (parseInt(i.sizes)||0)<=256})[0]||ic[0];
+      var iu=pick?absUrl(pick.src,mu):null;
+      return toData(iu).then(function(d){return {name:m.name||m.short_name||'MyUTME',icon:d}});
+    }).catch(function(){return null});
+  }
+  var snap=null;try{snap=JSON.parse(LS('mu_manifest_snap')||'null')}catch(e){}
+  function checkManifest(){
+    return readManifest().then(function(n){
+      if(!n||!n.icon&&!n.name)return false;
+      if(!snap){snap=n;LS('mu_manifest_snap',JSON.stringify(n));return false}
+      return (snap.name!==n.name||(n.icon&&snap.icon!==n.icon))?n:false;
+    });
+  }
+  function doUpdate(newSnap,btn){
+    btn.disabled=true;btn.textContent='Updating\u2026';
+    if(newSnap)LS('mu_manifest_snap',JSON.stringify(newSnap));
+    var done=function(){location.reload()};
+    try{if(waiting)waiting.postMessage({type:'SKIP_WAITING'})}catch(e){}
+    Promise.resolve().then(function(){
+      return navigator.serviceWorker?navigator.serviceWorker.getRegistration().then(function(r){return r?r.update().catch(function(){}):0}):0;
+    }).then(function(){return new Promise(function(r){setTimeout(r,900)})}).then(done,done);
+    setTimeout(done,5000);
+  }
+  function showUpdate(n){
+    if(shown||!navigator.onLine||inExam())return;shown=true;
+    var changed=n&&snap&&(n.name!==snap.name||n.icon!==snap.icon);
+    var bg=$('div','','mu-sheet-bg mid');
+    var cmp='';
+    if(changed)cmp='<div class="mu-cmp"><div>'+(snap.icon?'<img src="'+snap.icon+'">':'')+'<span>Old</span><b>'+(snap.name||'')+'</b></div><div class="ar">→</div><div>'+(n.icon?'<img src="'+n.icon+'">':'')+'<span>New</span><b>'+(n.name||'')+'</b></div></div>';
+    bg.innerHTML='<div class="mu-sheet"><div style="font-size:40px">✨</div><h3>Update available</h3><p>'+(changed?'The app has a new look. Tap update to switch to the new version.':'A new version of MyUTME is ready with fixes and new content.')+'</p>'+cmp+'<button class="pri" id="mu-up-yes">Update now</button><button class="sec" id="mu-up-no">Later</button></div>';
+    document.body.appendChild(bg);
+    bg.querySelector('#mu-up-yes').onclick=function(){doUpdate(changed?n:null,this)};
+    bg.querySelector('#mu-up-no').onclick=function(){bg.remove();setTimeout(function(){shown=false},10*60*1000)};
+  }
+  window.__showUpdateBanner=function(){showUpdate(null)};   // old green banner now opens this popup
+  function watchReg(reg){
+    if(!reg)return;
+    function track(w){if(!w)return;w.addEventListener('statechange',function(){if(w.state==='installed'&&navigator.serviceWorker.controller){waiting=w;showUpdate(null)}})}
+    if(reg.waiting&&navigator.serviceWorker.controller){waiting=reg.waiting;showUpdate(null)}
+    track(reg.installing);reg.addEventListener('updatefound',function(){track(reg.installing)});
+  }
+  function pollUpdate(){
+    if(!navigator.onLine)return;
+    if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(function(r){if(r){watchReg(r);r.update().catch(function(){})}});
+    checkManifest().then(function(n){if(n)showUpdate(n)});
+  }
+  setTimeout(pollUpdate,4000);setInterval(pollUpdate,60*1000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')pollUpdate()});
+  window.addEventListener('online',pollUpdate);
+})();
+</script>
 </body>
 </html>
 
