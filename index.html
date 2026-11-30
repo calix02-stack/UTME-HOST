@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<style id="mu-no-dark">[data-action="toggle-dark-mode"],.drawer-theme-toggle,#mu-theme{display:none!important}</style>
+<script>try{localStorage.setItem("darkMode","false");document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<meta name="color-scheme" content="only light">
+<style id="mu-colorscheme">:root{color-scheme:only light}:root[data-theme="dark"]{color-scheme:dark}</style>
 <!-- GitHub Pages has no server-side rewrites, so a direct visit to a
      "real" URL like /ai-tutor would 404 before this app ever loads.
      404.html (added alongside this file) catches that and redirects
@@ -28316,6 +28320,7 @@ document.addEventListener('click', function(e) {
 
     // DARK MODE
     if (action === 'toggle-dark-mode') {
+        return; // dark mode removed
         state.darkMode = !state.darkMode;
         storage.set('darkMode', state.darkMode ? 'true' : 'false');
         // Marks that this value came from an actual tap on the toggle, not
@@ -32442,7 +32447,7 @@ async function init() {
     // after the bug was fixed in code.
     const themeUserChosen = storage.get('themeUserChosen') === 'true';
     const darkPref = storage.get('darkMode');
-    if (themeUserChosen && darkPref === 'true') {
+    if (false && themeUserChosen && darkPref === 'true') {
         state.darkMode = true;
         document.documentElement.setAttribute('data-theme', 'dark');
     } else {
@@ -34284,6 +34289,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var h=dark?SUN:MOON;if(tb.getAttribute('data-i')!==(dark?'s':'m')){tb.innerHTML=h;tb.setAttribute('data-i',dark?'s':'m')}
     tb.title=dark?'Switch to day mode':'Switch to night mode';
     var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#07120D':'#0A7B63');
+    var cs=document.querySelector('meta[name=color-scheme]');if(cs)cs.setAttribute('content',dark?'dark':'only light');
   }
   tb.onclick=function(e){
     e.stopPropagation();
@@ -34396,7 +34402,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   window.addEventListener('online',pollUpdate);
 })();
 </script>
-</body>
+<script>(function(){function f(){var r=document.documentElement;if(r.getAttribute("data-theme")==="dark"){r.removeAttribute("data-theme");try{state.darkMode=false}catch(e){}}}new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});f()})();</script></body>
 </html>
 
 <style id="myutme-auth-input-icon-alignment-fix">
