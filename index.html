@@ -8827,6 +8827,7 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 
 }
 
+#mu-intro:not(.run),#mu-intro:not(.run) *,#mu-intro:not(.run)::before,#mu-intro:not(.run)::after{animation-play-state:paused!important}
 </style>
 <div id="mu-intro" aria-hidden="true">
   <div class="particles" id="mi2-particles"></div>
@@ -8860,30 +8861,13 @@ html, body, .view { overscroll-behavior-y: auto !important; }
   var sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/[?&]intro=1/.test(location.search)}catch(e){}
   var recent=false;try{var t=+sessionStorage.getItem('mu_intro_done')||0;recent=!!t&&Date.now()-t<25000}catch(e){}
   if(!sa||recent){kill();if(sa)window.__muIntroFired=true;return}
-  var DURATION=7400,MAXWAIT=12000,t0=Date.now(),loaded=document.readyState==='complete',ended=false;
-  // particles
+  var DURATION=7400,t0=0,started=false,ended=false,mt=null,ct=null,boot=Date.now();
+  // particles (built right away, they only move once the intro runs)
   var box=document.getElementById('mi2-particles');
   for(var i=0;i<16;i++){var s=document.createElement('span');
     s.style.setProperty('--l',(Math.random()*100)+'%');s.style.setProperty('--s',(2+Math.random()*4)+'px');
     s.style.setProperty('--d',(8+Math.random()*8)+'s');s.style.setProperty('--w',(Math.random()*8)+'s');
     s.style.setProperty('--x',((Math.random()-0.5)*80)+'px');box.appendChild(s);}
-  // rotating mottos
-  var lines=["Think clearly. Learn calmly. Grow steadily.","Small steps build a strong mind.","Understand your mind, one thought at a time."];
-  var m=document.getElementById('mi2-motto'),n=0;
-  var mt=setInterval(function(){
-    if(ended)return;
-    m.style.animation='mi2out .4s ease forwards';
-    setTimeout(function(){n=(n+1)%lines.length;m.textContent=lines[n];m.style.animation='mi2rise .6s ease forwards'},400);
-  },3200);
-  // soft chime (may be blocked until the user taps)
-  var ct=setTimeout(function(){
-    try{var C=new (window.AudioContext||window.webkitAudioContext)();if(C.state==='suspended')C.resume().catch(function(){});
-      [[784,0],[1175,0.18]].forEach(function(p){var o=C.createOscillator(),g=C.createGain(),tt=C.currentTime+p[1];
-        o.type='sine';o.frequency.value=p[0];g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(0.08,tt+0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001,tt+1.2);o.connect(g);g.connect(C.destination);o.start(tt);o.stop(tt+1.3);});
-    }catch(e){}
-  },3900);
-  // hand-off: fade out, then reveal the app home
   function go(){
     if(ended)return;ended=true;clearInterval(mt);clearTimeout(ct);
     window.__muIntroFired=true;
@@ -8891,10 +8875,37 @@ html, body, .view { overscroll-behavior-y: auto !important; }
     try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}
     el.classList.add('leaving');setTimeout(kill,650);
   }
-  function check(){if(ended)return;var d=Date.now()-t0;if((loaded&&d>=DURATION)||d>=MAXWAIT)go();else setTimeout(check,100)}
-  window.addEventListener('load',function(){loaded=true});
+  // The app does heavy work while it starts, which stalls animations. So the animation clock only starts
+  // once the app has finished starting (page loaded + a couple of free frames), and the intro then plays in full.
+  function begin(){
+    if(started||ended)return;started=true;t0=Date.now();
+    el.classList.add('run');
+    var lines=["Think clearly. Learn calmly. Grow steadily.","Small steps build a strong mind.","Understand your mind, one thought at a time."];
+    var m=document.getElementById('mi2-motto'),n=0;
+    mt=setInterval(function(){
+      if(ended)return;
+      m.style.animation='mi2out .4s ease forwards';
+      setTimeout(function(){n=(n+1)%lines.length;m.textContent=lines[n];m.style.animation='mi2rise .6s ease forwards'},400);
+    },3200);
+    ct=setTimeout(function(){
+      try{var C=new (window.AudioContext||window.webkitAudioContext)();if(C.state==='suspended')C.resume().catch(function(){});
+        [[784,0],[1175,0.18]].forEach(function(p){var o=C.createOscillator(),g=C.createGain(),tt=C.currentTime+p[1];
+          o.type='sine';o.frequency.value=p[0];g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(0.08,tt+0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001,tt+1.2);o.connect(g);g.connect(C.destination);o.start(tt);o.stop(tt+1.3);});
+      }catch(e){}
+    },3900);
+    (function tick(){if(ended)return;if(Date.now()-t0>=DURATION)go();else setTimeout(tick,100)})();
+  }
+  function ready(){
+    if(started)return;
+    var raf=window.requestAnimationFrame||function(f){setTimeout(f,16)};
+    raf(function(){raf(function(){setTimeout(begin,350)})});
+  }
+  if(document.readyState==='complete')ready();else window.addEventListener('load',ready);
+  setTimeout(ready,4000);                       // never wait longer than this for the page to finish loading
+  setTimeout(function(){if(!started)begin()},6000);
+  setTimeout(function(){go()},30000);           // absolute safety net
   document.getElementById('mi2-skip').addEventListener('click',function(e){e.stopPropagation();go()});
-  setTimeout(check,100);
 })();
 </script>
 
@@ -8986,34 +8997,61 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 </script>
 <script src="offline-db.js?v=7" defer></script>
 <script>
-/* CBT fix: CBT used to ask only for questions whose type is exactly "cbt". If a subject has none stored that way
-   (its questions are saved as exam / past-question types), the load found nothing and ended in an error.
-   Now: use "cbt" questions when they exist, otherwise fall back to the subject's other normal questions
-   (never Mock Arena or Novel questions). */
+/* CBT loader hardening. CBT used to wait on the phone's local database AND the network together, and if either one
+   stalled (or the subject had no "cbt"-type questions) the spinner rolled until it timed out.
+   Now, per subject: use the normal loader; if it fails, comes back empty, or is still silent after 5s, also read the
+   subject's questions-<id>.json directly (website first, GitHub second, via the app's own fetch). "cbt" questions are
+   preferred; otherwise the subject's regular questions are used (never Mock Arena or Novel ones). */
 window.addEventListener('DOMContentLoaded',function(){
   try{
     var O=window.OfflineDB;if(!O||!O.loadQuestionsOffline||O.__cbtPatched)return;O.__cbtPatched=true;
     var orig=O.loadQuestionsOffline.bind(O);
     function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
-    function pool(subjectId){
-      return window.dbGetAll('questions').then(function(rows){
-        return (rows||[]).filter(function(q){return q.subject_id===subjectId&&q.type!=='mock'&&q.type!=='NOVEL (CBT)'});
+    function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timed out'))},ms);p.then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
+    function regular(q){return q&&q.type!=='mock'&&q.type!=='NOVEL (CBT)'}
+    function fromFile(subjectId){
+      return fetch('questions-'+subjectId+'.json?v='+Date.now(),{cache:'no-store'}).then(function(r){
+        if(!r.ok)throw new Error('questions-'+subjectId+'.json: HTTP '+r.status);
+        return r.json();
+      }).then(function(d){
+        var arr=Array.isArray(d)?d:((d&&d.questions)||[]);
+        var cbt=arr.filter(function(q){return q&&q.type==='cbt'});
+        var rows=(cbt.length?cbt:arr.filter(regular));
+        return rows.map(function(q,n){var c=Object.assign({},q);if(!c.id)c.id='f_'+subjectId+'_'+n;c.subject_id=subjectId;return c});
+      });
+    }
+    function localPool(subjectId){
+      return withTimeout(window.dbGetAll('questions'),8000).then(function(rows){
+        var mine=(rows||[]).filter(function(q){return q.subject_id===subjectId});
+        var cbt=mine.filter(function(q){return q.type==='cbt'});
+        return cbt.length?cbt:mine.filter(regular);
       });
     }
     O.loadQuestionsOffline=function(type,subjectId,year,limit){
       var p=orig(type,subjectId,year,limit);
       if(type!=='cbt')return p;
-      function fallback(err){
-        return pool(subjectId).then(function(rows){
-          if(rows.length)return rows;
-          return O.ensureSubjectLocal(subjectId).then(function(){return pool(subjectId)});
-        }).then(function(rows){
-          if(!rows.length)throw err||new Error('No questions available');
-          console.warn('CBT: no "cbt"-type questions for '+subjectId+', using '+rows.length+' regular questions');
-          return limit?shuffle(rows).slice(0,limit):rows;
-        });
-      }
-      return p.then(function(r){return (r&&r.length)?r:fallback()},function(e){return fallback(e)});
+      return new Promise(function(resolve,reject){
+        var done=false,directStarted=false,origFailed=false,directFailed=false,lastErr=null;
+        function ok(rows){if(done)return;done=true;resolve(limit?shuffle(rows).slice(0,limit):rows)}
+        function fail(){
+          if(done||!(origFailed&&directFailed))return;
+          localPool(subjectId).then(function(r){
+            if(done)return;
+            if(r.length){console.warn('CBT: '+subjectId+' loaded from local data');ok(r)}
+            else{done=true;reject(lastErr||new Error('No questions available for '+subjectId))}
+          },function(){if(!done){done=true;reject(lastErr||new Error('No questions available for '+subjectId))}});
+        }
+        function startDirect(){
+          if(directStarted||done)return;directStarted=true;
+          fromFile(subjectId).then(function(rows){
+            if(rows.length){console.warn('CBT: '+subjectId+' loaded directly from its question file ('+rows.length+')');ok(rows)}
+            else{lastErr=new Error('No questions found in questions-'+subjectId+'.json');directFailed=true;fail()}
+          },function(e){lastErr=e;directFailed=true;fail()});
+        }
+        p.then(function(r){if(r&&r.length)ok(r);else{origFailed=true;startDirect();fail()}},
+               function(e){lastErr=e;origFailed=true;startDirect();fail()});
+        setTimeout(startDirect,5000);
+      });
     };
   }catch(e){console.warn('CBT patch failed',e)}
 });
