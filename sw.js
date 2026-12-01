@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v108';
+const CACHE_NAME = 'myutme-cache-v110';
 const CACHE_PREFIX = 'myutme-cache-';
 // Lessons and notes live in their own cache so a release never wipes them.
 const CONTENT_CACHE = 'myutme-content-v1';
@@ -73,13 +73,15 @@ self.addEventListener('activate', event => {
 });
 
 /* Network first (fresh = new versions show immediately), saved copy if offline or slow. */
-async function freshFirst(request, cacheKey, timeoutMs) {
+async function freshFirst(event, request, cacheKey, timeoutMs) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(cacheKey);
   try {
-    const res = await timedFetch(request, cached ? Math.min(timeoutMs, FAST_TIMEOUT_MS) : timeoutMs, 'no-cache');
+    // With a saved copy, wait only 2.5s for the network to start answering, then use the saved copy.
+    const res = await timedFetch(request, cached ? 2500 : timeoutMs, 'no-cache');
     if (res && res.ok) {
-      await cache.put(cacheKey, res.clone());
+      // Save in the background. Never make the page wait for the save (this caused the stuck splash screen).
+      event.waitUntil(cache.put(cacheKey, res.clone()).catch(() => {}));
       return res;
     }
     if (cached) return cached;
@@ -163,7 +165,7 @@ self.addEventListener('fetch', event => {
 
   // Opening the app: fresh index.html from the network, saved copy only if offline/slow.
   if (request.mode === 'navigate') {
-    event.respondWith(freshFirst(request, absolute('./index.html'), PAGE_TIMEOUT_MS));
+    event.respondWith(freshFirst(event, request, absolute('./index.html'), PAGE_TIMEOUT_MS));
     return;
   }
 
@@ -173,7 +175,7 @@ self.addEventListener('fetch', event => {
   // Calls with a ?cb= cache-buster (used by the update checker) are fetched straight from the network.
   if (CORE_RE.test(pathname)) {
     if (url.search) return;
-    event.respondWith(freshFirst(request, request, FETCH_TIMEOUT_MS));
+    event.respondWith(freshFirst(event, request, request, FETCH_TIMEOUT_MS));
     return;
   }
 
