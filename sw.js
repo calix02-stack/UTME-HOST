@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v110';
+const CACHE_NAME = 'myutme-cache-v114';
 const CACHE_PREFIX = 'myutme-cache-';
 // Lessons and notes live in their own cache so a release never wipes them.
 const CONTENT_CACHE = 'myutme-content-v1';
@@ -179,11 +179,13 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Everything else (large question files included): never abort early and never make the page
+  // wait for the cache write; save a copy in the background for offline use.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     try {
-      const res = await timedFetch(request, FETCH_TIMEOUT_MS, 'no-store');
-      if (res && res.ok) await cache.put(request, res.clone());
+      const res = await fetch(request, { cache: 'no-store' });
+      if (res && res.ok) event.waitUntil(cache.put(request, res.clone()).catch(() => {}));
       return res;
     } catch (err) {
       const cached = await cache.match(request);
