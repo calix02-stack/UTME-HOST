@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v114';
+const CACHE_NAME = 'myutme-cache-v117';
 const CACHE_PREFIX = 'myutme-cache-';
 // Lessons and notes live in their own cache so a release never wipes them.
 const CONTENT_CACHE = 'myutme-content-v1';
