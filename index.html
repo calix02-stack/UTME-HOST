@@ -1,6 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script id="mu-gh-fallback">
+/* Question files: try the website first; if it is slow (3.5s) or fails, also fetch the same file straight from
+   the GitHub repo (calix02-stack/UTME-HOST, branch main). Whichever answers first with a good file wins. */
+(function(){
+  var RAW='https://raw.githubusercontent.com/calix02-stack/UTME-HOST/main/',HEDGE_MS=3500,RAW_TIMEOUT=30000;
+  var orig=window.fetch;if(!orig)return;
+  var re=/^(?:\.\/)?(questions-[a-z0-9_-]+\.json)(?:\?.*)?$/i;
+  window.fetch=function(input,init){
+    var url=typeof input==='string'?input:(input&&input.url)||'';
+    var m=re.exec(url);
+    if(!m)return orig.call(window,input,init);
+    var file=m[1];
+    return new Promise(function(resolve,reject){
+      var done=false,rawStarted=false,ownFailed=false,rawFailed=false,ownErr=null,ctrl=null,timer=null,hedge=null;
+      function win(r,fromRaw){
+        if(done)return;done=true;clearTimeout(hedge);clearTimeout(timer);
+        if(!fromRaw&&ctrl){try{ctrl.abort()}catch(e){}}
+        resolve(r);
+      }
+      function lose(){
+        if(done)return;
+        if(ownFailed&&rawFailed){done=true;clearTimeout(hedge);clearTimeout(timer);reject(ownErr||new TypeError('Failed to fetch'))}
+      }
+      function startRaw(){
+        if(rawStarted||done)return;rawStarted=true;
+        var o={cache:'no-store'};
+        if(typeof AbortController!=='undefined'){ctrl=new AbortController();o.signal=ctrl.signal;timer=setTimeout(function(){try{ctrl.abort()}catch(e){}},RAW_TIMEOUT)}
+        orig.call(window,RAW+file,o).then(function(r){
+          if(r&&r.ok)win(r,true);else{rawFailed=true;lose()}
+        },function(){rawFailed=true;lose()});
+      }
+      hedge=setTimeout(startRaw,HEDGE_MS);
+      orig.call(window,input,init).then(function(r){
+        if(r.ok||r.status===404)win(r,false);   // a clean 404 keeps its normal meaning
+        else{ownFailed=true;ownErr=new Error('HTTP '+r.status);startRaw();lose()}
+      },function(e){ownFailed=true;ownErr=e;startRaw();lose()});
+    });
+  };
+})();
+</script>
 <style id="mu-no-dark">[data-action="toggle-dark-mode"],.drawer-theme-toggle,#mu-theme{display:none!important}</style>
 <script>try{localStorage.setItem("darkMode","false");document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
 <meta name="color-scheme" content="only light">
@@ -8669,49 +8709,150 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 </head>
 <body>
 <style id="mu-intro-css">
-#mu-intro{position:fixed;inset:0;z-index:2147483600;overflow:hidden;background:radial-gradient(120% 80% at 50% 38%,#12301f 0%,#0a1912 45%,#050b08 100%);color:#fff;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .6s ease,transform .6s ease;-webkit-tap-highlight-color:transparent}
-#mu-intro.out{opacity:0;transform:scale(1.06);pointer-events:none}
-#mu-intro:before{content:"";position:absolute;inset:-20%;background:conic-gradient(from 0deg at 50% 40%,transparent 0 70%,rgba(46,213,115,.10) 80%,transparent 90%);animation:miSpin 9s linear infinite}
-#mu-intro .mi-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:34px 34px;-webkit-mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 65%);mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 65%);animation:miFade 1.2s ease both}
-#mu-intro .mi-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:48px;text-align:center}
-#mu-intro .mi-logo{position:relative;width:120px;height:120px;animation:miLogo 1.1s cubic-bezier(.2,1.4,.4,1) .1s both}
-#mu-intro .mi-logo svg{display:block;width:120px;height:120px;overflow:visible}
-#mu-intro .mi-ring{fill:none;stroke:#FFD35A;stroke-width:4;stroke-dasharray:290;stroke-dashoffset:290;animation:miDraw 1.1s ease .2s forwards}
-#mu-intro .mi-peak{stroke-dasharray:140;stroke-dashoffset:140;animation:miDraw 1s ease .9s forwards}
-#mu-intro .mi-dot{transform-origin:68px 22px;animation:miPop .6s cubic-bezier(.2,1.6,.4,1) 1.7s both}
-#mu-intro .mi-rip{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(46,213,115,.55);opacity:0;animation:miRip 2.6s ease-out infinite}
-#mu-intro .mi-rip.r2{animation-delay:.9s}#mu-intro .mi-rip.r3{animation-delay:1.8s}
-#mu-intro .mi-word{display:flex;justify-content:center;margin-top:34px;font-size:clamp(46px,15vw,64px);font-weight:900;letter-spacing:-.02em;line-height:1;position:relative}
-#mu-intro .mi-word:after{content:"";position:absolute;inset:-6px -10px;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);background-size:250% 100%;background-position:150% 0;mix-blend-mode:overlay;animation:miShine 1.4s ease 2.6s 2 both;pointer-events:none}
-#mu-intro .mi-l{display:inline-block;opacity:0;color:#fff;will-change:transform,opacity;text-shadow:0 6px 30px rgba(46,213,115,.25);animation:miLetter .95s cubic-bezier(.2,1.2,.3,1) var(--d) both,miBreak 1.5s cubic-bezier(.3,1.5,.4,1) var(--b) both}
-#mu-intro .mi-l.g{color:#2ED573}
-#mu-intro .mi-bar{width:0;height:5px;border-radius:5px;margin-top:14px;background:linear-gradient(90deg,#FFB224,#FFD35A);animation:miBar .9s ease 2.3s forwards}
-#mu-intro .mi-tag{margin:18px 28px 0;font-size:16px;color:rgba(255,255,255,.8);letter-spacing:.01em;min-height:24px}
-#mu-intro .mi-tag span{display:inline-block;opacity:0;transform:translateY(10px);animation:miWord .5s ease forwards}
-#mu-intro .mi-p{position:absolute;border-radius:50%;background:#2ED573;opacity:0;animation:miFloat var(--t) ease-in-out var(--dl) infinite}
-#mu-intro .mi-foot{position:absolute;left:24px;right:24px;bottom:calc(52px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;letter-spacing:.14em;color:rgba(255,255,255,.5);animation:miFade 1s ease 3s both}
-#mu-intro .mi-skip{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px;letter-spacing:.1em;color:rgba(255,255,255,.38);animation:miFade 1s ease 1.2s both,miBlink 2s ease-in-out 2.4s infinite}
-#mu-intro .mi-prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,#0B8A55,#2ED573,#FFD35A);transform-origin:left;transform:scaleX(0);animation:miProg 5.6s linear forwards}
-@keyframes miSpin{to{transform:rotate(360deg)}}
-@keyframes miFade{from{opacity:0}to{opacity:1}}
-@keyframes miBlink{0%,100%{opacity:.38}50%{opacity:.8}}
-@keyframes miLogo{from{opacity:0;transform:scale(0) rotate(-200deg)}to{opacity:1;transform:none}}
-@keyframes miDraw{to{stroke-dashoffset:0}}
-@keyframes miPop{from{transform:scale(0)}to{transform:scale(1)}}
-@keyframes miRip{0%{opacity:.8;transform:scale(.9)}100%{opacity:0;transform:scale(3.2)}}
-@keyframes miLetter{0%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.1);filter:blur(10px)}55%{opacity:1;transform:translate(0,-14px) rotate(0) scale(1.3);filter:blur(0)}75%{transform:translate(0,3px) scale(.94)}100%{opacity:1;transform:none;filter:blur(0)}}
-@keyframes miBreak{0%{transform:none}30%{transform:translate(var(--bx),var(--by)) rotate(var(--br)) scale(.75);opacity:.6}100%{transform:none;opacity:1}}
-@keyframes miShine{to{background-position:-50% 0}}
-@keyframes miBar{to{width:min(60vw,240px)}}
-@keyframes miWord{to{opacity:1;transform:none}}
-@keyframes miFloat{0%{opacity:0;transform:translateY(20px) scale(.5)}30%{opacity:.8}100%{opacity:0;transform:translateY(-120px) scale(1)}}
-@keyframes miProg{to{transform:scaleX(1)}}
+#mu-intro{position:fixed;inset:0;z-index:2147483600;
+  background:
+    radial-gradient(ellipse 70% 38% at 50% 44%, #6f9a48 0%, #3f9a58 28%, rgba(14,125,76,0) 75%),
+    linear-gradient(180deg, #0b7a4a 0%, #0a7048 45%, #075a38 75%, #053a22 100%);
+  color: #e6f4ea;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  transition: opacity .6s ease;
+}
+#mu-intro.leaving{ opacity: 0; }
+#mu-intro::before, #mu-intro::after{
+  content: ""; position: absolute; top: 15%; bottom: 20%; width: 2px;
+  background: linear-gradient(180deg, transparent, rgba(40,160,190,.45), transparent);
+}
+#mu-intro::before{ left: 6px; }
+#mu-intro::after{ right: 6px; }
+#mu-intro .particles{ position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+#mu-intro .particles span{
+  position: absolute; bottom: -12px; left: var(--l);
+  width: var(--s); height: var(--s); border-radius: 50%;
+  background: rgba(255, 240, 180, .75);
+  box-shadow: 0 0 8px rgba(255, 235, 150, .6);
+  opacity: 0;
+  animation: mi2float var(--d) linear var(--w) infinite;
+}
+@keyframes mi2float{
+  0%   { transform: translate(0, 0); opacity: 0; }
+  15%  { opacity: .8; }
+  85%  { opacity: .5; }
+  100% { transform: translate(var(--x), -108vh); opacity: 0; }
+}
+#mu-intro .screen{
+  position: relative; z-index: 1;
+  height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center;
+  padding: env(safe-area-inset-top, 0px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+#mu-intro .center{
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  margin-top: -4vh; text-align: center;
+}
+#mu-intro .skip{
+  position: fixed; z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + 14px); right: 16px;
+  background: rgba(255,255,255,.12); color: #e6f4ea;
+  border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
+  padding: 8px 16px; font: inherit; font-size: .9rem; cursor: pointer;
+  opacity: 0; display: none;
+  animation: mi2fade .6s ease 1s forwards;
+}
+#mu-intro .skip.on{ display: block; }
+#mu-intro .skip:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
+#mu-intro svg.logo{
+  width: min(56vw, 240px); height: auto; overflow: visible;
+  animation: mi2glow 2.6s ease-in-out 4s infinite;
+}
+#mu-intro .ring{ fill: none; stroke: #e2a91c; stroke-width: 9; stroke-dasharray: 1; stroke-dashoffset: 1;
+        animation: mi2draw 1.4s ease-in-out .2s forwards; }
+#mu-intro .shine{ fill: none; stroke: #fff6c8; stroke-width: 9; stroke-linecap: round;
+         stroke-dasharray: .12 .88; stroke-dashoffset: 0; opacity: 0;
+         animation: mi2shine 1.5s ease-in-out 3.9s forwards; }
+#mu-intro .disc{ fill: url(#mi2-g); opacity: 0; animation: mi2fade .8s ease .9s forwards; }
+#mu-intro .m{ fill: none; stroke: #fff; stroke-width: 20; stroke-linecap: round; stroke-linejoin: round;
+     stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+#mu-intro .m1{ animation: mi2draw 1.1s ease-in-out 1.7s forwards, mi2show .01s 1.7s forwards; }
+#mu-intro .m2{ animation: mi2draw .6s ease-in-out 2.8s forwards, mi2show .01s 2.8s forwards; }
+#mu-intro .dot{ fill: #e2a91c; transform-box: fill-box; transform-origin: center; transform: scale(0);
+       animation: mi2pop .5s cubic-bezier(.3,1.6,.5,1) 3.4s forwards; }
+@keyframes mi2draw{ to { stroke-dashoffset: 0; } }
+@keyframes mi2show{ to { opacity: 1; } }
+@keyframes mi2fade{ to { opacity: 1; } }
+@keyframes mi2pop{ to { transform: scale(1); } }
+@keyframes mi2rise{ from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes mi2out{ from { opacity: 1; } to { opacity: 0; } }
+@keyframes mi2blink{ 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes mi2glow{
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(226,169,28,0)); }
+  50%      { filter: drop-shadow(0 0 16px rgba(226,169,28,.55)); }
+}
+@keyframes mi2shine{
+  0%   { opacity: 0; stroke-dashoffset: 0; }
+  10%  { opacity: .95; }
+  90%  { opacity: .95; }
+  100% { opacity: 0; stroke-dashoffset: -1; }
+}
+#mu-intro .name{ margin: 26px 0 0; font-size: 2.1rem; line-height: 1; letter-spacing: .01em;
+        opacity: 0; animation: mi2rise .9s ease 3.7s forwards; }
+#mu-intro .name .my{ font-weight: 300; color: #eaf7ee; }
+#mu-intro .name .utme{ font-weight: 800; color: #f0c040; letter-spacing: .04em; }
+#mu-intro .motto{
+  margin: 16px 0 0; font-size: 1.05rem; line-height: 1.4; letter-spacing: .02em;
+  color: #d9eedf; max-width: 18em; min-height: 3em; opacity: 0;
+  animation: mi2rise .9s ease 4.4s forwards;
+}
+#mu-intro .dots{ display: flex; gap: 14px; margin-top: 22px; opacity: 0; animation: mi2fade .5s ease 5.1s forwards; }
+#mu-intro .dots i{ width: 11px; height: 11px; border-radius: 50%; background: #bfe8c9;
+          animation: mi2blink 1.2s ease-in-out infinite; }
+#mu-intro .dots i:nth-child(2){ animation-delay: .2s; }
+#mu-intro .dots i:nth-child(3){ animation-delay: .4s; }
+#mu-intro .bottom{ width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#mu-intro .progress{ width: min(62vw, 260px); height: 4px; border-radius: 4px;
+            background: rgba(255,255,255,.18); overflow: hidden; }
+#mu-intro .progress b{ display: block; height: 100%; width: 100%; border-radius: 4px;
+              background: linear-gradient(90deg, #bfe8c9, #f0c040);
+              transform: scaleX(0); transform-origin: left;
+              animation: mi2fill 6.6s cubic-bezier(.4,.1,.3,1) .4s forwards; }
+@keyframes mi2fill{ to { transform: scaleX(1); } }
+#mu-intro .status{ margin: 0; font-size: .8rem; letter-spacing: .08em; color: rgba(217,238,223,.7); }
+#mu-intro .footer{ margin: 6px 0 0; font-size: .85rem; line-height: 1.5; color: rgba(217,238,223,.65);
+          max-width: 22em; text-align: center; opacity: 0; animation: mi2fade 1s ease 5.3s forwards; }
+@media (prefers-reduced-motion: reduce){#mu-intro .particles{ display: none; }
+#mu-intro svg.logo{ animation: none; }
+#mu-intro *, #mu-intro *::before, #mu-intro *::after{ animation-duration: .01s !important; animation-delay: 0s !important; }
+#mu-intro .dots i{ animation: none; opacity: 1; }
+
+}
+
 </style>
-<div id="mu-intro" aria-hidden="true"><div class="mi-grid"></div><div class="mi-wrap">
-<div class="mi-logo"><i class="mi-rip"></i><i class="mi-rip r2"></i><i class="mi-rip r3"></i><svg viewBox="0 0 100 100"><defs><radialGradient id="mig" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#14A064"/><stop offset="1" stop-color="#075A37"/></radialGradient><linearGradient id="mir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD35A"/><stop offset="1" stop-color="#E29A0E"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#mig)"/><circle class="mi-ring" cx="50" cy="50" r="46"/><path class="mi-peak" d="M18 74 L34 32 L50 54 L68 22 L84 74" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle class="mi-dot" cx="68" cy="22" r="6.5" fill="url(#mir)"/></svg></div>
-<div class="mi-word" id="mi-word"></div><div class="mi-bar"></div>
-<div class="mi-tag" id="mi-tag"></div></div>
-<div class="mi-foot">JAMB &middot; WAEC &middot; NECO PRACTICE</div><div class="mi-skip">TAP ANYWHERE TO SKIP</div><div class="mi-prog"></div></div>
+<div id="mu-intro" aria-hidden="true">
+  <div class="particles" id="mi2-particles"></div>
+  <button class="skip on" id="mi2-skip" type="button">Skip</button>
+  <main class="screen">
+    <div class="center">
+      <svg class="logo" viewBox="120 120 272 272" role="img" aria-label="MyUTME logo">
+        <defs><radialGradient id="mi2-g" cx="50%" cy="60%" r="60%"><stop offset="0" stop-color="#0a8a46"/><stop offset="1" stop-color="#0a5a38"/></radialGradient></defs>
+        <circle class="disc" cx="256" cy="256" r="118"/>
+        <circle class="ring" cx="256" cy="256" r="120" pathLength="1" transform="rotate(-90 256 256)"/>
+        <circle class="shine" cx="256" cy="256" r="120" pathLength="1" transform="rotate(-90 256 256)"/>
+        <path class="m m1" pathLength="1" d="M175 316 L214 208 L251 272 L313 208"/>
+        <path class="m m2" pathLength="1" d="M313 208 L338 317"/>
+        <circle class="dot" cx="300" cy="185" r="14"/>
+      </svg>
+      <h1 class="name"><span class="my">My</span><span class="utme">UTME</span></h1>
+      <p class="motto" id="mi2-motto">Think clearly. Learn calmly. Grow steadily.</p>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div class="bottom">
+      <div class="progress" aria-hidden="true"><b></b></div>
+      <p class="status">Getting ready</p>
+      <p class="footer">Education that helps you understand your mind, one step at a time.</p>
+    </div>
+  </main>
+</div>
 <script>
 (function(){
   var el=document.getElementById('mu-intro'),css=document.getElementById('mu-intro-css');
@@ -8719,22 +8860,39 @@ html, body, .view { overscroll-behavior-y: auto !important; }
   var sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/[?&]intro=1/.test(location.search)}catch(e){}
   var recent=false;try{var t=+sessionStorage.getItem('mu_intro_t')||0;recent=!!t&&Date.now()-t<25000;if(!recent)sessionStorage.setItem('mu_intro_t',String(Date.now()))}catch(e){}
   if(!sa||recent){kill();if(sa)window.__muIntroFired=true;return}
-  function R(a,b){return Math.round(a+Math.random()*(b-a))}
-  // letters: M y U T M E  (My = white, UTME = green) - each flies in from a random spot, then they "break" apart and snap back
-  var w=document.getElementById('mi-word'),L='MyUTME'.split('');
-  L.forEach(function(c,i){
-    var s=document.createElement('span');s.className='mi-l'+(i>1?' g':'');s.textContent=c;
-    s.style.cssText='--d:'+(0.9+i*0.2).toFixed(2)+'s;--b:'+(3.3+i*0.07).toFixed(2)+'s;--x:'+R(-190,190)+'px;--y:'+R(-300,300)+'px;--r:'+R(-300,300)+'deg;--bx:'+R(-45,45)+'px;--by:'+R(-70,70)+'px;--br:'+R(-60,60)+'deg';
-    w.appendChild(s);
-  });
-  var tg=document.getElementById('mi-tag');
-  "Show up prepared. Score what you're worth.".split(' ').forEach(function(x,i){var s=document.createElement('span');s.textContent=x;s.style.animationDelay=(2.7+i*0.18).toFixed(2)+'s';tg.appendChild(s);tg.appendChild(document.createTextNode(' '))});
-  for(var k=0;k<18;k++){var p=document.createElement('i'),z=R(3,7);p.className='mi-p';p.style.cssText='left:'+R(4,96)+'%;top:'+R(45,95)+'%;width:'+z+'px;height:'+z+'px;--t:'+(R(30,60)/10)+'s;--dl:'+(R(0,30)/10)+'s'+(k%4===0?';background:#FFD35A':'');el.appendChild(p)}
-  var t0=Date.now(),loaded=document.readyState==='complete',ended=false,MIN=5600,MAX=9000;
-  function end(){if(ended)return;ended=true;window.__muIntroFired=true;try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}el.className='out';setTimeout(kill,700)}
-  function check(){if(ended)return;var d=Date.now()-t0;if((loaded&&d>=MIN)||d>=MAX)end();else setTimeout(check,100)}
+  var DURATION=7400,MAXWAIT=12000,t0=Date.now(),loaded=document.readyState==='complete',ended=false;
+  // particles
+  var box=document.getElementById('mi2-particles');
+  for(var i=0;i<16;i++){var s=document.createElement('span');
+    s.style.setProperty('--l',(Math.random()*100)+'%');s.style.setProperty('--s',(2+Math.random()*4)+'px');
+    s.style.setProperty('--d',(8+Math.random()*8)+'s');s.style.setProperty('--w',(Math.random()*8)+'s');
+    s.style.setProperty('--x',((Math.random()-0.5)*80)+'px');box.appendChild(s);}
+  // rotating mottos
+  var lines=["Think clearly. Learn calmly. Grow steadily.","Small steps build a strong mind.","Understand your mind, one thought at a time."];
+  var m=document.getElementById('mi2-motto'),n=0;
+  var mt=setInterval(function(){
+    if(ended)return;
+    m.style.animation='mi2out .4s ease forwards';
+    setTimeout(function(){n=(n+1)%lines.length;m.textContent=lines[n];m.style.animation='mi2rise .6s ease forwards'},400);
+  },3200);
+  // soft chime (may be blocked until the user taps)
+  var ct=setTimeout(function(){
+    try{var C=new (window.AudioContext||window.webkitAudioContext)();if(C.state==='suspended')C.resume().catch(function(){});
+      [[784,0],[1175,0.18]].forEach(function(p){var o=C.createOscillator(),g=C.createGain(),tt=C.currentTime+p[1];
+        o.type='sine';o.frequency.value=p[0];g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(0.08,tt+0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001,tt+1.2);o.connect(g);g.connect(C.destination);o.start(tt);o.stop(tt+1.3);});
+    }catch(e){}
+  },3900);
+  // hand-off: fade out, then reveal the app home
+  function go(){
+    if(ended)return;ended=true;clearInterval(mt);clearTimeout(ct);
+    window.__muIntroFired=true;
+    try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}
+    el.classList.add('leaving');setTimeout(kill,650);
+  }
+  function check(){if(ended)return;var d=Date.now()-t0;if((loaded&&d>=DURATION)||d>=MAXWAIT)go();else setTimeout(check,100)}
   window.addEventListener('load',function(){loaded=true});
-  el.addEventListener('click',end);el.addEventListener('touchend',function(e){e.preventDefault();end()});
+  document.getElementById('mi2-skip').addEventListener('click',function(e){e.stopPropagation();go()});
   setTimeout(check,100);
 })();
 </script>
@@ -8826,6 +8984,39 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 })();
 </script>
 <script src="offline-db.js?v=7" defer></script>
+<script>
+/* CBT fix: CBT used to ask only for questions whose type is exactly "cbt". If a subject has none stored that way
+   (its questions are saved as exam / past-question types), the load found nothing and ended in an error.
+   Now: use "cbt" questions when they exist, otherwise fall back to the subject's other normal questions
+   (never Mock Arena or Novel questions). */
+window.addEventListener('DOMContentLoaded',function(){
+  try{
+    var O=window.OfflineDB;if(!O||!O.loadQuestionsOffline||O.__cbtPatched)return;O.__cbtPatched=true;
+    var orig=O.loadQuestionsOffline.bind(O);
+    function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+    function pool(subjectId){
+      return window.dbGetAll('questions').then(function(rows){
+        return (rows||[]).filter(function(q){return q.subject_id===subjectId&&q.type!=='mock'&&q.type!=='NOVEL (CBT)'});
+      });
+    }
+    O.loadQuestionsOffline=function(type,subjectId,year,limit){
+      var p=orig(type,subjectId,year,limit);
+      if(type!=='cbt')return p;
+      function fallback(err){
+        return pool(subjectId).then(function(rows){
+          if(rows.length)return rows;
+          return O.ensureSubjectLocal(subjectId).then(function(){return pool(subjectId)});
+        }).then(function(rows){
+          if(!rows.length)throw err||new Error('No questions available');
+          console.warn('CBT: no "cbt"-type questions for '+subjectId+', using '+rows.length+' regular questions');
+          return limit?shuffle(rows).slice(0,limit):rows;
+        });
+      }
+      return p.then(function(r){return (r&&r.length)?r:fallback()},function(e){return fallback(e)});
+    };
+  }catch(e){console.warn('CBT patch failed',e)}
+});
+</script>
 <script>
 // ============================================================
 //  VIEWPORT HEIGHT FIX
@@ -16747,7 +16938,7 @@ async function startCbt() {
                 try {
                     bank = await withNetworkTimeout(
                         window.OfflineDB.loadQuestionsOffline('cbt', 'eng'),
-                        12000, 'English questions load'
+                        45000, 'English questions load'
                     );
                 } catch (e) {
                     console.warn('CBT English question load timed out or failed:', e);
@@ -16767,7 +16958,7 @@ async function startCbt() {
                         try {
                             passage = await withNetworkTimeout(
                                 window.OfflineDB.getPassageOffline(pq.batch_number, 'cbt'),
-                                12000, 'English passage load'
+                                30000, 'English passage load'
                             );
                         } catch (e) { passage = null; }
                         state.cbtEngBatch = pq.batch_number;
@@ -16783,7 +16974,7 @@ async function startCbt() {
             } else {
                 qs = await withNetworkTimeout(
                     window.OfflineDB.loadQuestionsOffline('cbt', subject.id),
-                    12000, subject.name + ' questions load'
+                    45000, subject.name + ' questions load'
                 );
                 qs = __pickBySubject(qs, perSubject, subject.id, 'cbt_' + subject.id);
             }
