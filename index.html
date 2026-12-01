@@ -8858,7 +8858,7 @@ html, body, .view { overscroll-behavior-y: auto !important; }
   var el=document.getElementById('mu-intro'),css=document.getElementById('mu-intro-css');
   function kill(){try{if(el&&el.parentNode)el.parentNode.removeChild(el);if(css&&css.parentNode)css.parentNode.removeChild(css)}catch(e){}}
   var sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/[?&]intro=1/.test(location.search)}catch(e){}
-  var recent=false;try{var t=+sessionStorage.getItem('mu_intro_t')||0;recent=!!t&&Date.now()-t<25000;if(!recent)sessionStorage.setItem('mu_intro_t',String(Date.now()))}catch(e){}
+  var recent=false;try{var t=+sessionStorage.getItem('mu_intro_done')||0;recent=!!t&&Date.now()-t<25000}catch(e){}
   if(!sa||recent){kill();if(sa)window.__muIntroFired=true;return}
   var DURATION=7400,MAXWAIT=12000,t0=Date.now(),loaded=document.readyState==='complete',ended=false;
   // particles
@@ -8887,6 +8887,7 @@ html, body, .view { overscroll-behavior-y: auto !important; }
   function go(){
     if(ended)return;ended=true;clearInterval(mt);clearTimeout(ct);
     window.__muIntroFired=true;
+    try{sessionStorage.setItem('mu_intro_done',String(Date.now()))}catch(e){}
     try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}
     el.classList.add('leaving');setTimeout(kill,650);
   }
@@ -33200,7 +33201,7 @@ if ("serviceWorker" in navigator) {
                         } else if (window.__swChanged) {
                             window.__swChanged = false;
                             var tryReload = function () {      // never interrupt an exam or an AI reply
-                                var busy = ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam'].indexOf(state.view) !== -1 || state.aiSending;
+                                var busy = ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam'].indexOf(state.view) !== -1 || state.aiSending || !!document.getElementById('mu-intro');
                                 if (busy) return setTimeout(tryReload, 5000);
                                 location.reload();
                             };
@@ -33226,7 +33227,7 @@ if ("serviceWorker" in navigator) {
         swRefreshing = true;
         // Auto refresh: apply the new version as soon as the student is not in an exam.
         const tryReload = function () {
-            const busy = ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam'].indexOf(state.view) !== -1 || state.aiSending;
+            const busy = ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam'].indexOf(state.view) !== -1 || state.aiSending || !!document.getElementById('mu-intro');
             if (busy) return setTimeout(tryReload, 5000);
             location.reload();
         };
