@@ -3,13 +3,13 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v117';
+const CACHE_NAME = 'myutme-cache-v119';
 const CACHE_PREFIX = 'myutme-cache-';
 // Lessons and notes live in their own cache so a release never wipes them.
 const CONTENT_CACHE = 'myutme-content-v1';
 
 const REQUIRED_SHELL = ['./index.html', './offline-db.js'];
-const OPTIONAL_SHELL = ['./manifest.json', './icon-192.png', './icon-512.png'];
+const OPTIONAL_SHELL = ['./manifest.json', './myutme-insights.js', './icon-192.png', './icon-512.png'];
 const CORE_RE = /\/(?:index\.html|offline-db\.js|manifest\.json|icon-192\.png|icon-512\.png)$/;
 const LESSON_RE = /\/lessons\/(?:[^/]+\/)?[^/]+\.(?:html|woff2|ttf|jpg|png)$/i;
 const NOTES_RE = /\/notes-[a-z0-9_-]+\.json$/i;

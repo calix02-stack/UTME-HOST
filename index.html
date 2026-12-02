@@ -10476,12 +10476,20 @@ function isLocalIndexLocked(localIndex) {
 // The time now lives in the top bar (see examTopbarTime), so no card is drawn in the page.
 function renderExamTimeLeftCard(timeLeft) { return ''; }
 
+// Circular countdown: gold progress ring + white digits (ring shrinks as time runs out).
+var __muTT = {};
+function muTimerKey() { return { 'cbt-exam': 'cbtTimeLeft', 'topic-exam': 'topicTimeLeft', 'lit-exam': 'litTimeLeft', 'mock-exam': 'mockTimeLeft' }[state.view] || ''; }
+function muTimerTotal(k, t) { var p = __muTT[k]; if (!p || t > p.last) p = __muTT[k] = { last: t, total: t }; p.last = t; return p.total; }
+function muRingHtml(t, total) {
+    var c = 2 * Math.PI * 11, f = total > 0 ? Math.max(0, Math.min(1, t / total)) : 1;
+    return '<span class="mu-ring" aria-hidden="true"><svg viewBox="0 0 28 28" width="30" height="30"><circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="3"/><circle class="mu-ring-arc" cx="14" cy="14" r="11" fill="none" stroke="#C9A227" stroke-width="3" stroke-linecap="round" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + (c * (1 - f)).toFixed(2) + '" transform="rotate(-90 14 14)"/></svg></span>';
+}
 function examTopbarTime() {
     var map = { 'cbt-exam': 'cbtTimeLeft', 'topic-exam': 'topicTimeLeft', 'lit-exam': 'litTimeLeft', 'mock-exam': 'mockTimeLeft' };
     var k = map[state.view];
     if (!k || typeof state[k] !== 'number') return '';
     var t = state[k];
-    return '<span class="topbar-time' + (t < 300 ? ' warning' : '') + '">' + svg('clock', 14) + '<span class="tl-time">' + formatTime(t) + '</span></span>';
+    return '<span class="topbar-time' + (t < 300 ? ' warning' : '') + '" role="timer" aria-label="Time left">' + muRingHtml(t, muTimerTotal(k, t)) + '<span class="tl-time">' + formatTime(t) + '</span></span>';
 }
 
 // cfg: { calcEnabled, hasPassage, qid, subjectId, mode, marked, markAction, item }
@@ -10677,6 +10685,8 @@ function tickTimerDisplay(seconds) {
     if (!timeEl) return false;
     timeEl.textContent = formatTime(seconds);
     timeEl.classList.toggle('warning', seconds < 300);
+    var __arc = document.querySelector('.topbar-time .mu-ring-arc'), __k = muTimerKey();
+    if (__arc && __k) { var __c = 2 * Math.PI * 11, __tot = muTimerTotal(__k, seconds); __arc.setAttribute('stroke-dashoffset', (__c * (1 - (__tot > 0 ? Math.max(0, Math.min(1, seconds / __tot)) : 1))).toFixed(2)); }
     if (timeEl.parentNode && timeEl.parentNode.classList && timeEl.parentNode.classList.contains('topbar-time')) timeEl.parentNode.classList.toggle('warning', seconds < 300);
     return true;
 }
@@ -15718,18 +15728,20 @@ async function sendAiMessage(text, questionContext) {
         // STREAMING: show the answer word by word as it arrives (much faster to first words)
         if (res.ok && res.body && (res.headers.get('content-type') || '').indexOf('text/event-stream') !== -1) {
             const reader = res.body.getReader(), dec = new TextDecoder();
-            let buf = '', full = '', msgObj = null, lastDraw = 0;
+            let buf = '', full = '', msgObj = null, lastDraw = 0, streamEnded = false;
             try {
                 while (true) {
-                    const chunk = await aiReadWithTimeout(reader, msgObj ? 25000 : 60000);
+                    const chunk = await aiReadWithTimeout(reader, msgObj ? 8000 : 60000);
                     if (chunk.done) break;
                     buf += dec.decode(chunk.value, { stream: true });
                     let ix;
                     while ((ix = buf.indexOf('\n\n')) >= 0) {
                         const line = buf.slice(0, ix).replace(/^data:\s*/, '').trim();
                         buf = buf.slice(ix + 2);
-                        if (!line || line === '[DONE]') continue;
+                        if (line === '[DONE]') { streamEnded = true; continue; }
+                        if (!line) continue;
                         let j = null; try { j = JSON.parse(line); } catch (e) {}
+                        if (j && (j.done === true || j.end === true || j.finish === true)) streamEnded = true;
                         if (!j || !j.t) continue;
                         full += j.t;
                         if (!msgObj) {
@@ -15741,6 +15753,7 @@ async function sendAiMessage(text, questionContext) {
                             if (Date.now() - lastDraw > 90) { lastDraw = Date.now(); render(); }
                         }
                     }
+                    if (streamEnded) { try { reader.cancel(); } catch (e3) {} break; }
                 }
             } catch (streamErr) { console.warn('AI stream interrupted:', streamErr); try { reader.cancel(); } catch (e2) {} }
             if (!msgObj) {
@@ -34714,7 +34727,10 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   window.addEventListener('online',pollUpdate);
 })();
 </script>
-<script>(function(){function f(){var r=document.documentElement;if(r.getAttribute("data-theme")==="dark"){r.removeAttribute("data-theme");try{state.darkMode=false}catch(e){}}}new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});f()})();</script></body>
+<script>(function(){function f(){var r=document.documentElement;if(r.getAttribute("data-theme")==="dark"){r.removeAttribute("data-theme");try{state.darkMode=false}catch(e){}}}new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});f()})();</script><style id="mu-ring-css">.topbar-time .mu-ring{display:inline-flex;width:30px;height:30px}.topbar-time .mu-ring svg{display:block;width:30px;height:30px;padding:0!important;border:0!important}.topbar-time.warning .mu-ring-arc{stroke:#ffb3a8}</style>
+<style id="mu-a11y-css">button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #C9A227;outline-offset:2px}input,select,textarea{font-size:16px}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}html{-webkit-text-size-adjust:100%}body{overscroll-behavior-y:none}</style>
+<script src="myutme-insights.js?v=2" defer></script>
+</body>
 </html>
 
 <style id="myutme-auth-input-icon-alignment-fix">
