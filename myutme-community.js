@@ -4,8 +4,8 @@
   'use strict';
   var JK = 'mu_pending_join', JD = 'mu_pending_dm', BUCKET = 'mu-chat';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function me() { return window.state && state.authUser ? state.authUser.id : null; }
-  function myName() { var p = (window.state && state.profile) || {}; return p.full_name || p.username || (state.authUser && state.authUser.email ? state.authUser.email.split('@')[0] : 'Student'); }
+  function me() { return typeof state !== 'undefined' && state && state.authUser ? state.authUser.id : null; }
+  function myName() { var p = ((typeof state !== 'undefined' && state && state.profile) || null) || {}; return p.full_name || p.username || (typeof state !== 'undefined' && state.authUser && state.authUser.email ? state.authUser.email.split('@')[0] : 'Student'); }
   function siteAdmin() { try { return typeof isAdmin === 'function' && !!isAdmin(); } catch (e) { return false; } }
   function link(id) { return location.origin + '/?join=' + id; }
   try { var jq = new URLSearchParams(location.search).get('join'); if (jq && /^[0-9a-f-]{36}$/i.test(jq)) { localStorage.setItem(JK, jq); history.replaceState(history.state, '', location.pathname + location.hash); }
