@@ -43,13 +43,24 @@
     try { await supabase.from('mu_reads').upsert({ user_id: me(), k: k, last_read: new Date().toISOString() }); } catch (e) {} }
   function pushCard() { if (!('Notification' in window) || Notification.permission === 'granted') return ''; return '<div class="mc-c"><h3>Phone notifications</h3><p class="mc-e">Get notified on your phone when someone messages you or your community.</p><button class="mc-b mc-g" data-a="push">Turn on notifications</button></div>'; }
 
+  function errKind(e) {
+    var m = String((e && (e.message || e.details)) || e || ''), c = String((e && e.code) || '');
+    if (!navigator.onLine || /fetch|network|timeout|timed out|abort|load failed|offline|connection/i.test(m)) return 'offline';
+    if (/^(42P01|42883|PGRST202|PGRST205)$/.test(c) || /does not exist|schema cache|could not find the (table|function)/i.test(m)) return 'setup';
+    return 'other';
+  }
+  function errCard() {
+    if (S.err === 'setup') return setup();
+    var off = S.err === 'offline';
+    return '<div class="mc-c"><h3>' + (off ? 'No internet connection' : 'Could not load Community') + '</h3><p class="mc-e">' + (off ? 'Check your network and try again. Community needs the internet.' : 'Something went wrong. Please try again.') + '</p><button class="mc-b" data-a="retry">Try again</button></div>';
+  }
   function setup() { return '<div class="mc-c"><h3>Community not set up yet</h3><p class="mc-e">Run <b>community-setup.sql</b> once in your Supabase SQL editor, then reopen Community.</p></div>'; }
   async function ensurePerson() { try { await supabase.from('mu_people').upsert({ user_id: me(), display_name: myName(), updated_at: new Date().toISOString() }); } catch (e) {} }
   async function loadGroups() {
     try { var a = await supabase.from('mu_communities').select('id,name,description,owner_id,locked').order('created_at', { ascending: false }).limit(80), b = await supabase.from('mu_members').select('community_id,user_id').limit(4000);
       if (a.error || b.error) throw (a.error || b.error);
       S.comms = a.data || []; S.mine = {}; S.counts = {}; (b.data || []).forEach(function (m) { S.counts[m.community_id] = (S.counts[m.community_id] || 0) + 1; if (m.user_id === me()) S.mine[m.community_id] = 1; }); S.err = '';
-    } catch (e) { S.comms = null; S.err = 'setup'; } draw();
+    } catch (e) { S.comms = null; S.err = errKind(e); } draw();
   }
   async function loadPeople(silent) {
     try {
@@ -58,7 +69,7 @@
       else plist = pr.data.map(function (x) { return { user_id: x.user_id, display_name: x.display_name }; });
       var f = await supabase.from('mu_friends').select('id,requester,addressee,status').limit(3000); if (f.error) throw f.error;
       S.nmap = {}; plist.forEach(function (x) { S.nmap[x.user_id] = x.display_name; }); S.people = plist; S.fr = f.data || []; S.err = '';
-    } catch (e) { if (!silent || !S.people) { S.people = null; S.err = 'setup'; } }
+    } catch (e) { if (!silent || !S.people) { S.people = null; S.err = errKind(e); } }
     if (!silent) draw();
   }
   var PAL = ['#0B6B45', '#2563A8', '#B4531F', '#7A3DB5', '#A8324F', '#1F7A8C', '#8A6D00', '#4B5D2A'];
@@ -74,7 +85,7 @@
   function comm(id) { return (S.comms || []).filter(function (x) { return x.id === id; })[0]; }
 
   function groups() {
-    if (S.err === 'setup') return setup();
+    if (S.err) return errCard();
     if (S.comms === null) { loadGroups(); return '<div class="mc-c mc-e">Loading…</div>'; }
     return pushCard() + '<div class="mc-c"><h3>Create a community</h3><input id="mc-n" placeholder="Community name" maxlength="50"><input id="mc-d" placeholder="What is it about? (optional)" maxlength="140"><button class="mc-b" style="width:100%;margin-top:6px" data-a="create">Create community</button><p class="mc-e">You become the admin of any community you create.</p></div>' +
       '<div class="mc-c"><h3>Communities</h3>' + (S.comms.length ? S.comms.map(function (c) { var inn = S.mine[c.id] || siteAdmin();
@@ -83,7 +94,7 @@
   function avatar(uid, name) { return '<span class="mc-av" style="background:' + colorFor(uid) + '">' + esc(String(name || '?').trim().charAt(0).toUpperCase() || '?') + '</span>'; }
   function prow(uid, name, right, sub) { return '<div class="mc-p">' + avatar(uid, name) + '<div class="mc-pn"><b>' + esc(name) + '</b>' + (sub ? '<div class="mc-e">' + sub + '</div>' : '') + '</div><div class="mc-pa">' + right + '</div></div>'; }
   function friends() {
-    if (S.err === 'setup') return setup();
+    if (S.err) return errCard();
     if (S.fr === null || S.people === null) { loadPeople(); return '<div class="mc-c mc-e">Loading…</div>'; }
     var m = me(), q = S.q.toLowerCase(), hit = function (n) { return !q || String(n).toLowerCase().indexOf(q) !== -1; },
       other = function (f) { return f.requester === m ? f.addressee : f.requester; },
@@ -135,7 +146,7 @@
       });
       el.innerHTML = rows.length ? html : '<p class="mc-e" style="text-align:center">No messages yet. Say hello.</p>'; el.dataset.sig = sig; el.dataset.v = String(v.id);
       if (near || !el.dataset.s) { el.scrollTop = el.scrollHeight; el.dataset.s = 1; }
-    } catch (e) { if (!el.dataset.sig) el.innerHTML = '<p class="mc-e">Could not load messages. Check your connection.</p>'; }
+    } catch (e) { if (!el.dataset.sig) el.innerHTML = '<p class="mc-e" style="text-align:center">' + (errKind(e) === 'offline' ? 'No internet connection. Messages will load when you are back online.' : 'Could not load messages. Please try again.') + '</p>'; }
   }
   function renderRb() { var b = document.getElementById('mc-rb'); if (!b) return; var r = view && view.reply; if (!r) { b.hidden = true; b.innerHTML = ''; return; } b.hidden = false; b.innerHTML = '<div><b>' + esc(r.u === me() ? 'You' : r.a) + '</b><span>' + esc(r.t) + '</span></div><button data-a="noreply" aria-label="Cancel reply">✕</button>'; }
   function startReply(k) {
@@ -178,6 +189,7 @@
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, id = b.dataset.i;
     try {
       if (a === 'push') { window.__muAskPush = true; try { if (typeof subscribeToPush === 'function') await subscribeToPush(); } catch (x) {} if (Notification.permission === 'denied') alert('Notifications are blocked. Enable them for MyUTME in your phone or browser settings.'); draw(); return; }
+      if (a === 'retry') { S.err = ''; S.comms = null; S.people = null; S.fr = null; draw(); return; }
       if (a === 'back') { closeChat(); return; }
       if (a === 'chatback') { var cc = view; view = null; var t0 = cc.type === 'c' ? (comm(cc.id) || {}).name : nameOf(cc.id); openChat(cc, t0 || 'Chat'); return; }
       if (a === 'create') { var n = document.getElementById('mc-n').value.trim(); if (n.length < 3) { alert('Give your community a name (at least 3 letters).'); return; }
@@ -202,7 +214,7 @@
       if (a === 'send') { var inp = document.getElementById('mc-in'), t = inp.value.trim(); if (!t || !view || !canPost()) return; inp.value = ''; var body = enc(t);
         var sr = view.type === 'c' ? await supabase.from('mu_messages').insert([{ community_id: view.id, user_id: me(), author: myName(), body: body }]) : await supabase.from('mu_dms').insert([{ sender: me(), recipient: view.id, body: body }]);
         if (sr.error) throw sr.error; view.reply = null; renderRb(); pull(); return; }
-    } catch (er) { alert(/row-level|policy|permission/i.test(String(er && er.message)) ? 'This action is not allowed (the chat may be locked, or you are not a member).' : 'Something went wrong. Please try again.'); }
+    } catch (er) { alert(errKind(er) === 'offline' ? 'No internet connection. Check your network and try again.' : /row-level|policy|permission/i.test(String(er && er.message)) ? 'This action is not allowed (the chat may be locked, or you are not a member).' : 'Something went wrong. Please try again.'); }
   }
   async function open() {
     if (!me()) { alert('Please sign in to use Community.'); return; }
@@ -216,6 +228,7 @@
     root.innerHTML = '<header><b>MyUTME Community</b><button class="mc-b mc-g" data-close>Close</button></header><nav><button data-t="groups">Communities</button><button data-t="messages">Friends</button></nav><main></main>';
     document.body.appendChild(root); main = root.querySelector('main');
     root.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) { try { sessionStorage.removeItem('mu_cm_open'); } catch (x) {} root.classList.remove('on'); clearInterval(timer); view = null; main.style.overflow = ''; return; } var im = e.target.closest('[data-open]'); if (im) { window.open(im.dataset.open, '_blank'); return; } var t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; if (view) closeChat(); else draw(); return; } act(e); });
+    window.addEventListener('online', function () { if (root.classList.contains('on') && S.err && S.err !== 'setup') { S.err = ''; S.comms = null; S.people = null; S.fr = null; draw(); } });
     var swiped = 0, sb = null, sx = 0, sy = 0, dx = 0;
     root.addEventListener('click', function (e) { if (Date.now() - swiped < 450) return; var bm = e.target.closest('.mc-m'); if (!bm || e.target.closest('[data-a],[data-open]')) return; var was = bm.classList.contains('sel'); root.querySelectorAll('.mc-m.sel').forEach(function (x) { x.classList.remove('sel'); }); if (!was) bm.classList.add('sel'); });
     root.addEventListener('touchstart', function (e) { var bm = e.target.closest('.mc-m'); if (!bm || e.touches.length !== 1) { sb = null; return; } sb = bm; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; }, { passive: true });

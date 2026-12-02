@@ -8822,6 +8822,7 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 #mu-intro .status{margin:0;font-size:.8rem;letter-spacing:.08em;color:rgba(217,238,223,.78)}
 #mu-intro .status i{font-style:normal;animation:mi3blink 1.1s ease-in-out infinite}
 #mu-intro .status i:nth-of-type(2){animation-delay:.2s}#mu-intro .status i:nth-of-type(3){animation-delay:.4s}
+#mu-intro:not(.run),#mu-intro:not(.run) *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){#mu-intro .particles{display:none}#mu-intro .logo .glow{display:none}
   #mu-intro .logo svg,#mu-intro .name b,#mu-intro .mottos p,#mu-intro .rule,#mu-intro .halo{animation-duration:.01s!important;animation-delay:0s!important}
   #mu-intro .mottos .m1{display:none}}
@@ -8876,8 +8877,10 @@ html, body, .view { overscroll-behavior-y: auto !important; }
     try{if(ctx)ctx.close()}catch(e){}
     el.classList.add('leaving');setTimeout(kill,650);
   }
-  // Sound: a soft whoosh as the pieces fly in, a chime when the logo locks together, and a tick for each letter.
-  // All of it is scheduled up front on the audio clock, so a busy page cannot make it stutter.
+  // The page does a lot of work while it starts, which can stop the screen painting for several seconds.
+  // So nothing (animation, sound, countdown) starts until the browser has really drawn the first frames.
+  var started=false;
+  function startSound(){
   try{
     var C=window.AudioContext||window.webkitAudioContext;
     if(C){ctx=new C();if(ctx.state==='suspended')ctx.resume().catch(function(){});
@@ -8896,7 +8899,16 @@ html, body, .view { overscroll-behavior-y: auto !important; }
       for(var j=0;j<6;j++)tone(1700+j*60,2.5+j*0.15,0.06,0.035,'triangle');
     }
   }catch(e){}
-  window.__muIntroTimer=setTimeout(go,DURATION);
+  }
+  function begin(){
+    if(started||ended)return;started=true;
+    el.classList.add('run');
+    startSound();
+    window.__muIntroTimer=setTimeout(go,DURATION);
+  }
+  var raf=window.requestAnimationFrame||function(f){setTimeout(f,16)};
+  raf(function(){raf(function(){begin()})});
+  setTimeout(begin,15000);
   setTimeout(go,30000);
   document.getElementById('mi3-skip').addEventListener('click',function(e){e.stopPropagation();go()});
 })();
@@ -32418,6 +32430,7 @@ async function mwDeptCheck() {
     mwDeptShow();
 }
 function mwDeptShow() {
+    return; // popup removed: department is chosen at signup and can be edited in Account > Edit Profile
     if (state.profile.department || document.getElementById('mw-dept') || state.view !== 'home') return;
     var d = document.createElement('div'); d.id = 'mw-dept'; d.setAttribute('role', 'dialog');
     d.innerHTML = '<div><h3>Which department are you?</h3><p>This helps us give you better practice. You can change it later in your profile.</p>' +
@@ -33254,7 +33267,7 @@ if ("serviceWorker" in navigator) {
                         checking = false;
                         if (!ok) { lastCheck = 0; return; }       // failed (slow/offline): try again next time
                         try { localStorage.setItem('myutme_last_update_check', String(Date.now())); localStorage.setItem('myutme_forced_refresh', String(Date.now())); document.body.classList.remove('mw-refresh-due'); } catch (e) {}
-                        if (window.__swChanged && !atOpen) {
+                        if (window.__swChanged) {
                             window.__swChanged = false;          // found while the app is in use: let the student tap "Update"
                             if (window.__showUpdateBanner) window.__showUpdateBanner();
                         } else if (window.__swChanged) {
@@ -33284,13 +33297,8 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("controllerchange", function () {
         if (swRefreshing || !swHadController) return;   // first install: nothing to refresh
         swRefreshing = true;
-        // Auto refresh: apply the new version as soon as the student is not in an exam.
-        const tryReload = function () {
-            const busy = ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam'].indexOf(state.view) !== -1 || state.aiSending || !!document.getElementById('mu-intro') || !!document.querySelector('#mu-cm.on');
-            if (busy) return setTimeout(tryReload, 5000);
-            location.reload();
-        };
-        tryReload();
+        // No automatic reload any more (it kept restarting the app on weak networks). The student taps "Update" when ready.
+        try { if (window.__showUpdateBanner) window.__showUpdateBanner(); } catch (e) {}
     });
 }
 
@@ -34661,14 +34669,14 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(function(r){if(r){watchReg(r);r.update().catch(function(){})}});
     checkManifest().then(function(n){if(n)showUpdate(n)});
   }
-  setTimeout(pollUpdate,4000);setInterval(pollUpdate,60*1000);
+  setInterval(pollUpdate,30*60*1000);
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')pollUpdate()});
   window.addEventListener('online',pollUpdate);
 })();
 </script>
 <script>(function(){function f(){var r=document.documentElement;if(r.getAttribute("data-theme")==="dark"){r.removeAttribute("data-theme");try{state.darkMode=false}catch(e){}}}new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});f()})();</script><style id="mu-ring-css">.topbar-time .mu-ring{display:inline-flex;width:30px;height:30px}.topbar-time .mu-ring svg{display:block;width:30px;height:30px;padding:0!important;border:0!important}.topbar-time.warning .mu-ring-arc{stroke:#ffb3a8}</style>
 <style id="mu-a11y-css">button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #C9A227;outline-offset:2px}input,select,textarea{font-size:16px}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}html{-webkit-text-size-adjust:100%}body{overscroll-behavior-y:none}</style>
-<script src="myutme-community.js?v=5" defer></script>
+<script src="myutme-community.js?v=6" defer></script>
 </body>
 </html>
 
