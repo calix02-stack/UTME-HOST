@@ -153,7 +153,7 @@
   }
   async function open() {
     if (!me()) { alert('Please sign in to use Community.'); return; }
-    root.classList.add('on'); view = null; clearInterval(timer); S.comms = null; S.people = null; S.fr = null; S.err = ''; draw(); ensurePerson(); loadPeople();
+    root.classList.add('on'); try { sessionStorage.setItem('mu_cm_open', '1'); } catch (e) {} view = null; clearInterval(timer); S.comms = null; S.people = null; S.fr = null; S.err = ''; draw(); ensurePerson(); loadPeople();
   }
   function banner(on) { var b = document.getElementById('mc-banner'); if (on && !b) { b = document.createElement('div'); b.id = 'mc-banner'; b.textContent = 'You have been invited to a MyUTME community. Log in or create an account and you will join automatically.'; document.body.appendChild(b); } else if (!on && b) b.remove(); }
   function pendingDm() { var id = null; try { id = localStorage.getItem(JD); } catch (e) {} if (!id || !me()) return false; try { localStorage.removeItem(JD); } catch (e) {} root.classList.add('on'); tab = 'messages'; S.fr = null; S.people = null; loadPeople().then(function () { openChat({ type: 'd', id: id }, nameOf(id)); }); return true; }
@@ -162,12 +162,12 @@
     root = document.createElement('div'); root.id = 'mu-cm'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'MyUTME Community');
     root.innerHTML = '<header><b>MyUTME Community</b><button class="mc-b mc-g" data-close>Close</button></header><nav><button data-t="groups">Communities</button><button data-t="people">People</button><button data-t="messages">Friends</button></nav><main></main>';
     document.body.appendChild(root); main = root.querySelector('main');
-    root.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) { root.classList.remove('on'); clearInterval(timer); view = null; main.style.overflow = ''; return; } var im = e.target.closest('[data-open]'); if (im) { window.open(im.dataset.open, '_blank'); return; } var t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; if (view) closeChat(); else draw(); return; } act(e); });
+    root.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) { try { sessionStorage.removeItem('mu_cm_open'); } catch (x) {} root.classList.remove('on'); clearInterval(timer); view = null; main.style.overflow = ''; return; } var im = e.target.closest('[data-open]'); if (im) { window.open(im.dataset.open, '_blank'); return; } var t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; if (view) closeChat(); else draw(); return; } act(e); });
     root.addEventListener('change', function (e) { if (e.target.id === 'mc-f') { sendImage(e.target.files[0]); e.target.value = ''; } });
     root.addEventListener('input', function (e) { if (e.target.id === 'mc-s') { S.q = e.target.value; var pos = e.target.selectionStart; draw(); var n = document.getElementById('mc-s'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
     root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'mc-in') { e.preventDefault(); act({ target: root.querySelector('[data-a="send"]') }); } });
     document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-action="open-community"]'); if (t) { e.preventDefault(); e.stopPropagation(); open(); } }, true);
-    window.openMyUTMECommunity = open; pending(); setInterval(pending, 2000); refreshUnread(); setInterval(refreshUnread, 15000); setInterval(ensureBadges, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshUnread(); });
+    window.openMyUTMECommunity = open; (function () { var f = false; try { f = sessionStorage.getItem('mu_cm_open') === '1'; } catch (e) {} if (!f) return; var n = 0, w = setInterval(function () { n++; if (me()) { clearInterval(w); open(); } else if (n > 40) clearInterval(w); }, 250); })(); pending(); setInterval(pending, 2000); refreshUnread(); setInterval(refreshUnread, 15000); setInterval(ensureBadges, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshUnread(); });
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(function () { try { if (typeof subscribeToPush === 'function') subscribeToPush(); } catch (e) {} }, 4000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
