@@ -112,7 +112,7 @@
 
   /* ---------- state ---------- */
   var root, app, head, main, navEl, timer = null, tab = 'chats', view = null, U = {}, lastTot = null, lastMark = {}, reqCount = 0, swiped = 0, toastT = null;
-  var S = { comms: null, mine: {}, counts: {}, people: null, fr: null, err: '', q: '', nmap: {}, sug: 20, lastD: {}, lastC: {} };
+  var S = { comms: null, mine: {}, counts: {}, people: null, fr: null, err: '', q: '', nmap: {}, dept: {}, sug: 20, lastD: {}, lastC: {} };
   var PAL = ['#0B6B45', '#2563A8', '#B4531F', '#7A3DB5', '#A8324F', '#1F7A8C', '#8A6D00', '#4B5D2A'];
   function colorFor(uid) { var h = 0, t = String(uid || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
   function avatar(uid, name, cls) { return '<span class="mc-av ' + (cls || '') + '" style="background:' + colorFor(uid) + '">' + esc(String(name || '?').trim().charAt(0).toUpperCase() || '?') + '</span>'; }
@@ -152,6 +152,7 @@
   function dayLabel(d) { var n = new Date(), y = new Date(Date.now() - 864e5); if (d.toDateString() === n.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; try { return d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
   function listTime(iso) { if (!iso) return ''; var d = new Date(iso), n = new Date(), y = new Date(Date.now() - 864e5); if (d.toDateString() === n.toDateString()) return hhmm(d); if (d.toDateString() === y.toDateString()) return 'Yesterday'; try { return d.toLocaleDateString([], { day: 'numeric', month: 'short' }); } catch (e) { return ''; } }
   function nameOf(uid) { if (same(uid, me())) return 'You'; return (S.nmap && S.nmap[uid]) || ((S.people || []).filter(function (x) { return x.user_id === uid; })[0] || {}).display_name || 'Student'; }
+  function deptOf(uid) { return (S.dept && S.dept[uid]) || ''; }
   function senderName(uid, author) { if (same(uid, me())) return 'You'; return (S.nmap && S.nmap[uid]) || author || 'Student'; }
   function comm(id) { return (S.comms || []).filter(function (x) { return x.id === id; })[0]; }
   function isOwner(c) { return !!c && c.owner_id === me(); }
@@ -165,7 +166,10 @@
   function preview(m) { var p = dec(m.body); return p.text || (m.image_path ? '\uD83D\uDCF7 Photo' : ''); }
 
   /* ---------- data ---------- */
-  async function ensurePerson() { try { await supabase.from('mu_people').upsert({ user_id: me(), display_name: myName(), updated_at: new Date().toISOString() }); } catch (e) {} }
+  async function ensurePerson() {
+    var row = { user_id: me(), display_name: myName(), updated_at: new Date().toISOString() }, dep = (typeof state !== 'undefined' && state && state.profile && state.profile.department) || '';
+    try { var r = await supabase.from('mu_people').upsert(dep ? Object.assign({ department: dep }, row) : row); if (r && r.error && dep) await supabase.from('mu_people').upsert(row); } catch (e) {}
+  }
   async function loadGroups() {
     try {
       var a = await supabase.from('mu_communities').select('id,name,description,owner_id,locked').order('created_at', { ascending: false }).limit(80), b = await supabase.from('mu_members').select('community_id,user_id').limit(4000);
@@ -178,8 +182,9 @@
   async function loadPeople(silent) {
     try {
       var plist, pr = await supabase.rpc('mu_all_people');
-      if (pr.error || !Array.isArray(pr.data)) { var p = await supabase.from('mu_people').select('user_id,display_name').order('display_name').limit(5000); if (p.error) throw p.error; plist = p.data || []; }
-      else plist = pr.data.map(function (x) { return { user_id: x.user_id, display_name: x.display_name }; });
+      if (pr.error || !Array.isArray(pr.data)) { var p = await supabase.from('mu_people').select('user_id,display_name,department').order('display_name').limit(5000); if (p.error) p = await supabase.from('mu_people').select('user_id,display_name').order('display_name').limit(5000); if (p.error) throw p.error; plist = p.data || []; }
+      else plist = pr.data.map(function (x) { return { user_id: x.user_id, display_name: x.display_name, department: x.department }; });
+      S.dept = {}; plist.forEach(function (x) { if (x.department) S.dept[x.user_id] = x.department; });
       var f = await supabase.from('mu_friends').select('id,requester,addressee,status').limit(3000); if (f.error) throw f.error;
       S.nmap = {}; plist.forEach(function (x) { S.nmap[x.user_id] = x.display_name; }); S.people = plist; S.fr = f.data || []; S.err = '';
     } catch (e) { if (!silent || !S.people) { S.people = null; S.err = errKind(e); } }
@@ -281,22 +286,22 @@
     var shown = sug.slice(0, S.sug), h = '';
     h += '<div class="mc-h">' + (q ? 'Results' : 'Suggested for you') + '</div>';
     if (!shown.length) return h + emptyState('users', q ? 'No student found' : 'No more suggestions', q ? 'Try another username.' : 'You have connected with everyone for now.');
-    h += shown.map(function (p) { return '<div class="mc-li">' + avatar(p.user_id, p.display_name) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(p.display_name) + '</b></div><div class="mc-l2"><span>MyUTME student</span><button class="mc-btn" data-a="add" data-i="' + esc(p.user_id) + '">Add</button></div></div></div>'; }).join('');
+    h += shown.map(function (p) { return '<div class="mc-li">' + avatar(p.user_id, p.display_name) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(p.display_name) + '</b></div><div class="mc-l2"><span>' + esc(deptOf(p.user_id)) + '</span><button class="mc-btn" data-a="add" data-i="' + esc(p.user_id) + '">Add</button></div></div></div>'; }).join('');
     if (sug.length > shown.length) h += '<button class="mc-more" data-a="more">Show 5 more</button>'; else h += '<div style="height:20px"></div>';
     return h;
   }
   function requestsPage() {
     var m = me(), pend = S.fr.filter(function (f) { return f.status === 'pending' && f.addressee === m; }), sent = S.fr.filter(function (f) { return f.status === 'pending' && f.requester === m; }), h = '';
     if (!pend.length && !sent.length) return emptyState('bell', 'No requests', 'When someone sends you a friend request, it shows up here.', '<button class="mc-btn" data-a="gofind">Find friends</button>');
-    if (pend.length) h += '<div class="mc-h">Friend requests (' + pend.length + ')</div>' + pend.map(function (f) { return '<div class="mc-li">' + avatar(f.requester, nameOf(f.requester)) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(nameOf(f.requester)) + '</b></div><div class="mc-l2"><span>wants to be your friend</span></div><div class="mc-acts" style="margin-top:8px"><button class="mc-btn" data-a="accept" data-i="' + f.id + '">Confirm</button><button class="mc-btn g" data-a="decline" data-i="' + f.id + '">Delete</button></div></div></div>'; }).join('');
-    if (sent.length) h += '<div class="mc-h">Sent requests (' + sent.length + ')</div>' + sent.map(function (f) { return '<div class="mc-li">' + avatar(f.addressee, nameOf(f.addressee)) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(nameOf(f.addressee)) + '</b></div><div class="mc-l2"><span>Request sent</span><button class="mc-btn g" data-a="decline" data-i="' + f.id + '">Cancel</button></div></div></div>'; }).join('');
+    if (pend.length) h += '<div class="mc-h">Friend requests (' + pend.length + ')</div>' + pend.map(function (f) { return '<div class="mc-li">' + avatar(f.requester, nameOf(f.requester)) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(nameOf(f.requester)) + '</b></div><div class="mc-l2"><span>' + esc(deptOf(f.requester) || 'Wants to be your friend') + '</span></div><div class="mc-acts" style="margin-top:8px"><button class="mc-btn" data-a="accept" data-i="' + f.id + '">Confirm</button><button class="mc-btn g" data-a="decline" data-i="' + f.id + '">Delete</button></div></div></div>'; }).join('');
+    if (sent.length) h += '<div class="mc-h">Sent requests (' + sent.length + ')</div>' + sent.map(function (f) { return '<div class="mc-li">' + avatar(f.addressee, nameOf(f.addressee)) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(nameOf(f.addressee)) + '</b></div><div class="mc-l2"><span>' + esc(deptOf(f.addressee) || 'Request sent') + '</span><button class="mc-btn g" data-a="decline" data-i="' + f.id + '">Cancel</button></div></div></div>'; }).join('');
     return h;
   }
   function needs() { if (S.err) return errCard(); if (tab === 'groups') { if (S.comms === null) { loadGroups(); return '<div class="mc-empty"><p>Loading\u2026</p></div>'; } } else if (S.fr === null || S.people === null) { loadPeople(); return '<div class="mc-empty"><p>Loading\u2026</p></div>'; } return null; }
   function shell() {
     var w = needs(); if (w) return w;
     if (tab === 'groups') return searchBox('Search groups') + '<div id="mc-list">' + groupsList() + '</div>';
-    if (tab === 'find') return '<div class="mc-count"><div class="ci">' + ic('users', 26) + '</div><div><b>' + Number(S.people.length).toLocaleString() + ' students</b><span>are on MyUTME Community</span></div></div>' + searchBox('Search by username') + '<div id="mc-list">' + findList() + '</div>';
+    if (tab === 'find') return searchBox('Search by username') + '<div id="mc-list">' + findList() + '</div>';
     if (tab === 'requests') return '<div id="mc-list">' + requestsPage() + '</div>';
     return pushNote() + searchBox('Search friends') + '<div id="mc-list">' + chatsList() + '</div>';
   }
@@ -309,8 +314,7 @@
     navEl.innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '" aria-label="' + t[1] + '"><span class="mc-pill">' + ic(t[2], 23) + badge(bd[t[0]], t[0] === 'requests') + '</span>' + t[1] + '</button>'; }).join('');
   }
   function renderHead() {
-    var sub = S.people ? Number(S.people.length).toLocaleString() + ' students on MyUTME' : 'Study together';
-    head.className = ''; head.innerHTML = '<button class="mc-ib" data-close aria-label="Close community">' + ic('back', 24) + '</button><div class="mc-ht"><b>Community</b><small>' + esc(sub) + '</small></div>';
+    head.className = ''; head.innerHTML = '<button class="mc-ib" data-close aria-label="Close community">' + ic('back', 24) + '</button><div class="mc-ht"><b>Community</b></div>';
   }
   function draw() {
     if (!root || !root.classList.contains('on')) return; renderNav(); var fb = document.getElementById('mc-fab'); if (fb) fb.hidden = !(tab === 'groups' && !view && !S.err && S.comms); if (view) return;
@@ -327,7 +331,7 @@
       head.className = 'sel'; head.innerHTML = '<button class="mc-ib" data-a="unsel" aria-label="Cancel selection">' + ic('close', 24) + '</button><div class="mc-ht"><b>1 selected</b></div><button class="mc-ib" data-a="reply" data-k="' + view.sel + '" aria-label="Reply">' + ic('reply', 22) + '</button>' + (can ? '<button class="mc-ib" data-a="delask" data-k="' + view.sel + '" aria-label="Delete message">' + ic('trash', 22) + '</button>' : '');
       return;
     }
-    var title = view.title || 'Chat', subt = c ? ((S.counts[c.id] || 0) + ' member' + ((S.counts[c.id] || 0) === 1 ? '' : 's') + (c.locked ? ' \u00B7 locked' : '')) : 'Friend';
+    var title = view.title || 'Chat', subt = c ? ((S.counts[c.id] || 0) + ' member' + ((S.counts[c.id] || 0) === 1 ? '' : 's') + (c.locked ? ' \u00B7 locked' : '')) : deptOf(view.id);
     head.className = ''; head.innerHTML = '<button class="mc-ib" data-a="back" aria-label="Back">' + ic('back', 24) + '</button>' + avatar(view.id, title, (c ? 'sq ' : '') + 'mc-hav') + '<div class="mc-ht" ' + (c ? 'data-a="info" style="cursor:pointer"' : '') + '><b>' + esc(title) + '</b><small>' + esc(subt) + '</small></div>' + (c ? '<button class="mc-ib" data-a="info" aria-label="Group info">' + ic('more', 22) + '</button>' : '');
   }
   function chatShell() {
@@ -420,7 +424,7 @@
       var p = ids.length ? await supabase.from('mu_people').select('user_id,display_name').in('user_id', ids) : { data: [] }, nm = {}; (p.data || []).forEach(function (x) { nm[x.user_id] = x.display_name; });
       var mh = bg.querySelector('#mc-mh'), ml = bg.querySelector('#mc-mem'); if (!ml) return; mh.textContent = 'Members (' + ids.length + ')';
       ml.innerHTML = (r.data || []).map(function (m) { var n = same(m.user_id, me()) ? myName() + ' (You)' : ((S.nmap && S.nmap[m.user_id]) || nm[m.user_id] || 'Student');
-        return '<div class="mc-li" style="padding:8px 0;min-height:58px;cursor:default">' + avatar(m.user_id, n) + '<div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + esc(n) + (m.role === 'owner' ? '<span class="mc-tag">Group admin</span>' : '') + '</b>' + (siteAdmin() && !same(m.user_id, me()) ? '<button class="mc-btn r" data-a="remove" data-i="' + esc(m.user_id) + '">Remove</button>' : '') + '</div></div></div>'; }).join('');
+        return '<div class="mc-li" style="padding:8px 0;min-height:58px;cursor:default">' + avatar(m.user_id, n) + '<div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + esc(n) + (m.role === 'owner' ? '<span class="mc-tag">Group admin</span>' : '') + '</b>' + (siteAdmin() && !same(m.user_id, me()) ? '<button class="mc-btn r" data-a="remove" data-i="' + esc(m.user_id) + '">Remove</button>' : '') + '</div>' + (deptOf(m.user_id) ? '<div class="mc-l2"><span>' + esc(deptOf(m.user_id)) + '</span></div>' : '') + '</div></div>'; }).join('');
     } catch (e) { var ml2 = bg.querySelector('#mc-mem'); if (ml2) ml2.innerHTML = '<p>Could not load members.</p>'; }
   }
   function newGroupSheet() { sheet('<h3>New group</h3><p>Anyone on MyUTME can find and join it.</p><input id="mc-n" type="text" placeholder="Group name" maxlength="50"><input id="mc-d" type="text" placeholder="What is it about? (optional)" maxlength="140"><button class="mc-btn full" data-a="create">Create group</button>'); var n = document.getElementById('mc-n'); if (n) setTimeout(function () { n.focus(); }, 120); }

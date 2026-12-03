@@ -8764,160 +8764,6 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 
 </head>
 <body>
-<style id="mu-intro-css">
-#mu-intro{position:fixed;inset:0;z-index:2147483600;overflow:hidden;color:#e6f4ea;
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  background:linear-gradient(180deg,#0b7a4a 0%,#0a7048 45%,#075a38 75%,#053a22 100%);
-  transition:opacity .6s ease}
-#mu-intro.leaving{opacity:0}
-#mu-intro .halo{position:absolute;left:50%;top:44%;width:130vmax;height:130vmax;margin:-65vmax 0 0 -65vmax;border-radius:50%;
-  background:radial-gradient(circle,rgba(111,154,72,.85) 0%,rgba(63,154,88,.55) 6%,rgba(14,125,76,0) 12%);
-  opacity:0;transform:scale(.4);animation:mi3halo 2.4s ease-out .2s forwards;will-change:transform,opacity}
-#mu-intro .particles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#mu-intro .particles span{position:absolute;bottom:-12px;left:var(--l);width:var(--s);height:var(--s);border-radius:50%;
-  background:rgba(255,240,180,.8);box-shadow:0 0 8px rgba(255,235,150,.6);opacity:0;
-  animation:mi3float var(--d) linear var(--w) infinite;will-change:transform,opacity}
-#mu-intro .screen{position:relative;z-index:1;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;
-  padding:env(safe-area-inset-top,0px) 24px calc(env(safe-area-inset-bottom,0px) + 26px)}
-#mu-intro .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:-3vh;text-align:center;width:100%}
-#mu-intro .skip{position:absolute;z-index:3;top:calc(env(safe-area-inset-top,0px) + 14px);right:16px;background:rgba(255,255,255,.12);
-  color:#e6f4ea;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 16px;font:inherit;font-size:.9rem;cursor:pointer;
-  opacity:0;animation:mi3fade .6s ease 1s forwards}
-/* logo: every piece is its own layer, so the fly-in keeps running even while the app is busy starting */
-#mu-intro .logo{position:relative;width:min(56vw,240px);aspect-ratio:1}
-#mu-intro .logo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform,opacity;
-  opacity:0;animation:mi3join 1.5s cubic-bezier(.2,.85,.25,1) var(--dl) both}
-#mu-intro .logo .pop{animation-name:mi3pop;animation-duration:.8s;animation-timing-function:cubic-bezier(.3,1.6,.5,1)}
-#mu-intro .logo .glow{position:absolute;inset:-12%;border-radius:50%;background:radial-gradient(circle,rgba(240,192,64,.45),rgba(240,192,64,0) 65%);
-  opacity:0;animation:mi3pulse 1.4s ease-in-out 2.1s 2 both;will-change:transform,opacity}
-@keyframes mi3join{
-  0%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}
-  18%{opacity:1}
-  100%{opacity:1;transform:none}}
-@keyframes mi3pop{0%{opacity:0;transform:translate(var(--x),var(--y)) scale(0)}40%{opacity:1}100%{opacity:1;transform:none}}
-@keyframes mi3pulse{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:1;transform:scale(1.08)}}
-@keyframes mi3halo{to{opacity:1;transform:scale(1)}}
-@keyframes mi3fade{to{opacity:1}}
-@keyframes mi3float{0%{transform:translate(0,0);opacity:0}15%{opacity:.8}85%{opacity:.5}100%{transform:translate(var(--x),-108vh);opacity:0}}
-@keyframes mi3letter{0%{opacity:0;transform:translateY(16px) scale(.7)}100%{opacity:1;transform:none}}
-@keyframes mi3rule{to{transform:scaleX(1)}}
-@keyframes mi3line{0%{opacity:0;transform:translateY(8px)}20%{opacity:1;transform:none}78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
-@keyframes mi3line2{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
-@keyframes mi3fill{to{transform:scaleX(1)}}
-@keyframes mi3blink{0%,100%{opacity:.2}50%{opacity:1}}
-#mu-intro .name{margin:22px 0 0;font-size:2.4rem;line-height:1;display:flex;justify-content:center;white-space:nowrap}
-#mu-intro .name b{display:inline-block;opacity:0;font-weight:300;color:#eaf7ee;will-change:transform,opacity;
-  animation:mi3letter .4s cubic-bezier(.3,1.5,.5,1) var(--dl) both}
-#mu-intro .name b.u{font-weight:800;color:#f0c040;letter-spacing:.03em}
-#mu-intro .rule{width:64px;height:3px;border-radius:3px;background:#f0c040;margin:14px 0 0;transform:scaleX(0);transform-origin:center;
-  animation:mi3rule .6s ease 3.4s forwards;will-change:transform}
-#mu-intro .mottos{display:grid;margin-top:16px;min-height:3.2em;max-width:19em}
-#mu-intro .mottos p{grid-area:1/1;margin:0;font-size:1.05rem;line-height:1.45;letter-spacing:.02em;color:#d9eedf;opacity:0;will-change:transform,opacity}
-#mu-intro .mottos .m1{animation:mi3line 2.4s ease 3.5s both}
-#mu-intro .mottos .m2{animation:mi3line2 .7s ease 5.9s both}
-#mu-intro .bottom{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
-#mu-intro .progress{width:min(68vw,280px);height:5px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}
-#mu-intro .progress b{display:block;height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#bfe8c9,#f0c040);
-  transform:scaleX(0);transform-origin:left;animation:mi3fill 6.8s cubic-bezier(.4,.1,.3,1) .2s forwards;will-change:transform}
-#mu-intro .status{margin:0;font-size:.8rem;letter-spacing:.08em;color:rgba(217,238,223,.78)}
-#mu-intro .status i{font-style:normal;animation:mi3blink 1.1s ease-in-out infinite}
-#mu-intro .status i:nth-of-type(2){animation-delay:.2s}#mu-intro .status i:nth-of-type(3){animation-delay:.4s}
-@media (prefers-reduced-motion:reduce){#mu-intro .particles{display:none}#mu-intro .logo .glow{display:none}
-  #mu-intro .logo svg,#mu-intro .name b,#mu-intro .mottos p,#mu-intro .rule,#mu-intro .halo{animation-duration:.01s!important;animation-delay:0s!important}
-  #mu-intro .mottos .m1{display:none}}
-</style>
-<div id="mu-intro" aria-hidden="true">
-  <div class="halo"></div>
-  <div class="particles" id="mi3-particles"></div>
-  <button class="skip" id="mi3-skip" type="button">Skip</button>
-  <main class="screen">
-    <div class="center">
-      <div class="logo" role="img" aria-label="MyUTME logo">
-        <div class="glow"></div>
-        <svg class="pop" style="--dl:0s;--x:0px;--y:0px" viewBox="120 120 272 272"><defs><radialGradient id="mi3-g" cx="50%" cy="60%" r="60%"><stop offset="0" stop-color="#0a8a46"/><stop offset="1" stop-color="#0a5a38"/></radialGradient></defs><circle cx="256" cy="256" r="118" fill="url(#mi3-g)"/></svg>
-        <svg style="--dl:.25s;--x:-70vw;--y:-45vh;--r:-420deg;--s:.3" viewBox="120 120 272 272"><path d="M256 136A120 120 0 0 1 376 256" fill="none" stroke="#e2a91c" stroke-width="9" stroke-linecap="round"/></svg>
-        <svg style="--dl:.4s;--x:75vw;--y:-30vh;--r:380deg;--s:1.8" viewBox="120 120 272 272"><path d="M376 256A120 120 0 0 1 256 376" fill="none" stroke="#e2a91c" stroke-width="9" stroke-linecap="round"/></svg>
-        <svg style="--dl:.55s;--x:60vw;--y:50vh;--r:-300deg;--s:.4" viewBox="120 120 272 272"><path d="M256 376A120 120 0 0 1 136 256" fill="none" stroke="#e2a91c" stroke-width="9" stroke-linecap="round"/></svg>
-        <svg style="--dl:.7s;--x:-65vw;--y:40vh;--r:450deg;--s:1.6" viewBox="120 120 272 272"><path d="M136 256A120 120 0 0 1 256 136" fill="none" stroke="#e2a91c" stroke-width="9" stroke-linecap="round"/></svg>
-        <svg style="--dl:.85s;--x:-55vw;--y:20vh;--r:-540deg;--s:.5" viewBox="120 120 272 272"><path d="M175 316L214 208" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/></svg>
-        <svg style="--dl:1s;--x:20vw;--y:-55vh;--r:360deg;--s:1.7" viewBox="120 120 272 272"><path d="M214 208L251 272" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/></svg>
-        <svg style="--dl:1.15s;--x:-30vw;--y:60vh;--r:-360deg;--s:.4" viewBox="120 120 272 272"><path d="M251 272L313 208" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/></svg>
-        <svg style="--dl:1.3s;--x:70vw;--y:10vh;--r:520deg;--s:1.5" viewBox="120 120 272 272"><path d="M313 208L338 317" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/></svg>
-        <svg class="pop" style="--dl:1.9s;--x:0px;--y:-40vh" viewBox="120 120 272 272"><circle cx="300" cy="185" r="14" fill="#e2a91c"/></svg>
-      </div>
-      <h1 class="name" aria-label="MyUTME"><b style="--dl:2.45s">M</b><b style="--dl:2.6s">y</b><b class="u" style="--dl:2.75s">U</b><b class="u" style="--dl:2.9s">T</b><b class="u" style="--dl:3.05s">M</b><b class="u" style="--dl:3.2s">E</b></h1>
-      <div class="rule"></div>
-      <div class="mottos"><p class="m1">Think clearly. Learn calmly. Grow steadily.</p><p class="m2">Small steps build a strong mind.</p></div>
-    </div>
-    <div class="bottom">
-      <div class="progress" aria-hidden="true"><b></b></div>
-      <p class="status">Getting ready<i>.</i><i>.</i><i>.</i></p>
-    </div>
-  </main>
-</div>
-<script>
-(function(){
-  var el=document.getElementById('mu-intro'),css=document.getElementById('mu-intro-css');
-  function kill(){try{if(el&&el.parentNode)el.parentNode.removeChild(el);if(css&&css.parentNode)css.parentNode.removeChild(css)}catch(e){}}
-  var sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/[?&]intro=1/.test(location.search)}catch(e){}
-  var recent=false;try{var t=+sessionStorage.getItem('mu_intro_done')||0;recent=!!t&&Date.now()-t<25000}catch(e){}
-  // __muBoot(cb): the app's heavy scripts are held back until the intro is on screen (see the runner near the end of <body>).
-  if(!sa||recent){kill();if(sa)window.__muIntroFired=true;window.__muBoot=function(cb){cb()};return}
-  var reduce=false;try{reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){}
-  var DURATION=reduce?2600:7600,ended=false,ctx=null,started=false,bootCb=null,bootOk=false;
-  var box=document.getElementById('mi3-particles');
-  for(var i=0;i<16;i++){var p=document.createElement('span');
-    p.style.setProperty('--l',(Math.random()*100)+'%');p.style.setProperty('--s',(2+Math.random()*4)+'px');
-    p.style.setProperty('--d',(8+Math.random()*8)+'s');p.style.setProperty('--w',(Math.random()*6)+'s');
-    p.style.setProperty('--x',((Math.random()-0.5)*80)+'px');box.appendChild(p);}
-  function tryBoot(){if(bootOk&&bootCb){var f=bootCb;bootCb=null;f()}}
-  window.__muBoot=function(cb){bootCb=cb;tryBoot()};
-  function go(){
-    if(ended)return;ended=true;
-    window.__muIntroFired=true;
-    try{sessionStorage.setItem('mu_intro_done',String(Date.now()))}catch(e){}
-    bootOk=true;tryBoot();
-    try{window.dispatchEvent(new Event('mu-intro-ending'))}catch(e){}
-    try{if(ctx)ctx.close()}catch(e){}
-    el.classList.add('leaving');setTimeout(kill,650);
-  }
-  function startSound(){
-  try{
-    var C=window.AudioContext||window.webkitAudioContext;
-    if(C){ctx=new C();if(ctx.state==='suspended')ctx.resume().catch(function(){});
-      var T=ctx.currentTime+0.05;
-      var len=ctx.sampleRate*1.6,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
-      for(var k=0;k<len;k++)d[k]=(Math.random()*2-1)*(1-k/len);
-      var ns=ctx.createBufferSource();ns.buffer=buf;
-      var bp=ctx.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.2;
-      bp.frequency.setValueAtTime(300,T+0.2);bp.frequency.exponentialRampToValueAtTime(2400,T+1.9);
-      var ng=ctx.createGain();ng.gain.setValueAtTime(0.0001,T+0.2);ng.gain.linearRampToValueAtTime(0.07,T+1.1);ng.gain.exponentialRampToValueAtTime(0.0001,T+1.9);
-      ns.connect(bp);bp.connect(ng);ng.connect(ctx.destination);ns.start(T+0.2);
-      function tone(f,at,dur,vol,type){var o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.value=f;
-        g.gain.setValueAtTime(0,T+at);g.gain.linearRampToValueAtTime(vol,T+at+0.02);g.gain.exponentialRampToValueAtTime(0.0001,T+at+dur);
-        o.connect(g);g.connect(ctx.destination);o.start(T+at);o.stop(T+at+dur+0.05)}
-      tone(784,2.1,1.3,0.08);tone(1175,2.28,1.3,0.08);tone(1568,2.46,1.1,0.05);
-      for(var j=0;j<6;j++)tone(1700+j*60,2.5+j*0.15,0.06,0.035,'triangle');
-    }
-  }catch(e){}
-  }
-  // The animations are plain CSS (transform/opacity only), so once the browser has started them they keep running on the
-  // GPU even while the app boots. Sound and the countdown start from the first real animation start, so they always match
-  // what is on screen. The app's scripts are released shortly after, so the intro is already moving when they run.
-  function begin(withSound){
-    if(started||ended)return;started=true;
-    if(withSound!==false)startSound();
-    window.__muIntroTimer=setTimeout(go,DURATION);
-    setTimeout(function(){bootOk=true;tryBoot()},600);
-  }
-  el.addEventListener('animationstart',function(){begin(true)},{once:true});
-  setTimeout(function(){bootOk=true;tryBoot()},2500);   // never hold the app back if no animation event arrives
-  setTimeout(function(){begin(false)},4000);            // timer only (no sound) if the screen could not animate
-  setTimeout(go,30000);
-  document.getElementById('mi3-skip').addEventListener('click',function(e){e.stopPropagation();go()});
-})();
-</script>
-
 <!-- This app is a JS-rendered single page app, so the two blocks below
      exist purely for SEO/crawlability: real, keyword-rich text that's
      present in the raw HTML before any JavaScript runs. The moment the
@@ -9117,7 +8963,7 @@ if (window.visualViewport) {
     window.addEventListener('resize', snap);
 })();
 </script>
-<script type="text/mu-deferred">
+<script>
 // ============================================================
 //  SUPABASE SETUP
 
@@ -32455,12 +32301,30 @@ function renderAdminDeptCard() {
     if (!users) { if (!state._deptLoad) { state._deptLoad = true; loadAllUsers().then(function () { render(); }); } return '<div class="card"><p style="text-align:center;padding:12px 0;font-size:13px;color:var(--faint)">Loading department numbers\u2026</p></div>'; }
     var c = { Science: 0, Art: 0, Commercial: 0, none: 0 }, seen = false;
     users.forEach(function (u) { if (u.department !== undefined) seen = true; if (c[u.department] !== undefined) c[u.department]++; else c.none++; });
-    var total = users.length || 1, tint = { Science: '#35618C', Art: '#A65640', Commercial: '#0B8A55', none: '#9AA5A0' };
-    var rows = ['Science', 'Art', 'Commercial', 'none'].map(function (k) {
-        return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>' + (k === 'none' ? 'Not set' : k) + '</b><span>' + c[k] + ' \u00B7 ' + Math.round(c[k] / total * 100) + '%</span></div>' +
-            '<div style="height:8px;border-radius:4px;background:var(--line,#E3E8E4);overflow:hidden"><div style="height:100%;width:' + Math.round(c[k] / total * 100) + '%;background:' + tint[k] + '"></div></div></div>';
+    var keys = ['Science', 'Art', 'Commercial'], tint = { Science: '#35618C', Art: '#A65640', Commercial: '#0B8A55', none: '#9AA5A0' };
+    var all = users.length, set = c.Science + c.Art + c.Commercial, max = Math.max(c.Science, c.Art, c.Commercial, c.none, 1);
+    // real counts first. Each % is that department's own share of ALL users (they are not forced to add up to 100 by re-splitting).
+    var pctOf = function (n) { return all ? Math.round(n / all * 1000) / 10 : 0; };
+    // donut: one slice per department, sized by its real count
+    var R = 52, C = 2 * Math.PI * R, off = 0, segs = '';
+    ['Science', 'Art', 'Commercial', 'none'].forEach(function (k) {
+        if (!c[k] || !all) return; var len = c[k] / all * C;
+        segs += '<circle cx="70" cy="70" r="' + R + '" fill="none" stroke="' + tint[k] + '" stroke-width="22" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 70 70)"/>';
+        off += len;
+    });
+    var donut = '<svg viewBox="0 0 140 140" width="140" height="140" style="flex:none" role="img" aria-label="Users by department"><circle cx="70" cy="70" r="' + R + '" fill="none" stroke="var(--line,#E3E8E4)" stroke-width="22"/>' + segs +
+        '<text x="70" y="68" text-anchor="middle" style="font:800 22px system-ui;fill:var(--ink,#10241A)">' + all + '</text><text x="70" y="86" text-anchor="middle" style="font:600 10px system-ui;fill:#6b7280">users</text></svg>';
+    var legend = ['Science', 'Art', 'Commercial', 'none'].map(function (k) {
+        return '<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0"><i style="width:11px;height:11px;border-radius:3px;background:' + tint[k] + ';flex:none"></i><span style="flex:1">' + (k === 'none' ? 'Not set' : k) + '</span><b>' + c[k] + '</b><span style="color:#6b7280;font-size:11.5px;min-width:44px;text-align:right">' + pctOf(c[k]) + '%</span></div>';
     }).join('');
-    return '<div class="card" style="margin-bottom:12px"><p style="font-weight:800;font-size:14px;margin:0 0 10px">Students by department (' + users.length + ' users)</p>' + rows +
+    // histogram: column height = real count (tallest column = biggest department)
+    var cols = ['Science', 'Art', 'Commercial', 'none'].map(function (k) {
+        var h = c[k] ? Math.max(6, Math.round(c[k] / max * 110)) : 3;
+        return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><b style="font-size:13px;margin-bottom:3px">' + c[k] + '</b><div style="width:70%;max-width:54px;height:' + h + 'px;border-radius:8px 8px 3px 3px;background:' + tint[k] + '"></div><span style="font-size:11px;margin-top:6px;color:#6b7280">' + (k === 'none' ? 'Not set' : k) + '</span></div>';
+    }).join('');
+    return '<div class="card" style="margin-bottom:12px"><p style="font-weight:800;font-size:14px;margin:0 0 12px">Students by department</p>' +
+        '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center">' + donut + '<div style="flex:1;min-width:170px">' + legend + '</div></div>' +
+        '<div style="display:flex;align-items:flex-end;gap:8px;height:158px;margin-top:16px;padding-top:6px;border-top:1px solid var(--line,#E3E8E4)">' + cols + '</div>' +
         (seen ? '' : '<p style="font-size:11px;color:#B7791F;margin:6px 0 0">Department is not coming through yet. Run admin_general_activation_and_department.sql in the Supabase SQL Editor, then reload this page.' + (state.deptFixError ? ' (' + String(state.deptFixError).replace(/[<>&]/g, '') + ')' : '') + '</p>') + '</div>';
 }
 
@@ -33512,7 +33376,7 @@ function deleteQuestionOffline(questionId) {
 })();
 
 </script>
-<script type="text/mu-deferred" id="myutme-study-tools">
+<script id="myutme-study-tools">
 /* Local-only interactions for the home dashboard. No server schema or
    existing exam flow is changed. */
 (function() {
@@ -33602,7 +33466,7 @@ function deleteQuestionOffline(questionId) {
     });
 })();
 </script>
-<script type="text/mu-deferred" id="myutme-tour">
+<script id="myutme-tour">
 /* ============================================================
    FIRST-VISIT TOUR (interactive walkthrough, not a video)
    Points at the real buttons, walks through every Practice Hub
@@ -33826,7 +33690,7 @@ function deleteQuestionOffline(questionId) {
 .nf-rec .d{font-size:11px;color:var(--muted)}
 .nf-rec .s{font-weight:800}
 </style>
-<script type="text/mu-deferred" id="nf-features">
+<script id="nf-features">
 /* 12 extra features: Home (activity, readiness, badges), Practice (daily challenge, weak spot, recent),
    Mock Arena (trend, target, checklist), Account (stats, export, share). All use data already on the device. */
 function nfEntries() { return (state.historyEntries || []).filter(function (e) { return e && e.submitted_at; }); }
@@ -34243,7 +34107,7 @@ document.addEventListener('click', function (e) {
 .px-list:has(>.px-row)>.px-row:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row!important;align-items:center!important;gap:12px!important}
 .px-list:has(>.px-row)>.px-row:last-child:nth-child(odd) .px-rt{flex:1!important;width:auto!important}
 </style>
-<script type="text/mu-deferred" id="sb-helpers">
+<script id="sb-helpers">
 function sbEntry() {
     return '<button type="button" class="sb-ai" data-action="set-view" data-view="ai-assistant" aria-label="Chat with ' + AI_NAME + ', the AI tutor">' +
         '<span class="sb-ai-top"><span class="sb-ai-orb">\u2726</span>' +
@@ -34293,7 +34157,7 @@ document.addEventListener('focusin', function (e) {
 .ai-think-d i:nth-child(3){animation-delay:.4s!important}
 @keyframes aiBlink{0%,80%,100%{opacity:.2}40%{opacity:1}}
 </style>
-<script type="text/mu-deferred" id="ai-autosize">
+<script id="ai-autosize">
 (function(){
   function fit(t){ if(!t||t.id!=='ai-chat-input') return; t.style.height='auto'; var h=t.scrollHeight; t.style.height=Math.min(h,160)+'px'; t.style.overflowY=h>160?'auto':'hidden'; }
   document.addEventListener('input',function(e){fit(e.target);},true);
@@ -34448,7 +34312,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
 @keyframes obFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes obUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 </style>
-<script type="text/mu-deferred">
+<script>
 (function(){
   var DUR=5500,cur=0,timer=null,ob=null,watch=null,sx=0,sy=0,swiped=false;
   var S=[
@@ -34550,7 +34414,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
 .mu-cmp .ar{flex:0 0 auto;font-size:24px;color:#0B8A55}
 @keyframes muFade{from{opacity:0}to{opacity:1}}@keyframes muUp{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
 </style>
-<script type="text/mu-deferred" id="mu-extra-js">
+<script id="mu-extra-js">
 (function(){
   function $(t,h,c){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
   function LS(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
@@ -34678,22 +34542,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   window.addEventListener('online',pollUpdate);
 })();
 </script>
-<script type="text/mu-deferred">(function(){function f(){var r=document.documentElement;if(r.getAttribute("data-theme")==="dark"){r.removeAttribute("data-theme");try{state.darkMode=false}catch(e){}}}new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});f()})();</script><style id="mu-ring-css">.topbar-time .mu-ring{display:inline-flex;width:30px;height:30px}.topbar-time .mu-ring svg{display:block;width:30px;height:30px;padding:0!important;border:0!important}.topbar-time.warning .mu-ring-arc{stroke:#ffb3a8}</style>
+<script>(function(){function f(){var r=document.documentElement;if(r.getAttribute("data-theme")==="dark"){r.removeAttribute("data-theme");try{state.darkMode=false}catch(e){}}}new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});f()})();</script><style id="mu-ring-css">.topbar-time .mu-ring{display:inline-flex;width:30px;height:30px}.topbar-time .mu-ring svg{display:block;width:30px;height:30px;padding:0!important;border:0!important}.topbar-time.warning .mu-ring-arc{stroke:#ffb3a8}</style>
 <style id="mu-a11y-css">button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #C9A227;outline-offset:2px}input,select,textarea{font-size:16px}@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}html{-webkit-text-size-adjust:100%}body{overscroll-behavior-y:none}</style>
-<script>
-(function(){
-  function runAll(){
-    var list=document.querySelectorAll('script[type="text/mu-deferred"]');
-    for(var i=0;i<list.length;i++){
-      var o=list[i],s=document.createElement('script');
-      if(o.id)s.id=o.id;
-      s.text=o.text;
-      o.parentNode.replaceChild(s,o);
-    }
-  }
-  if(window.__muBoot)window.__muBoot(runAll);else runAll();
-})();
-</script>
 <script src="myutme-community.js?v=7" defer></script>
 </body>
 </html>
