@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>window.__muInitPath=location.pathname;</script>
 <script id="mu-gh-fallback">
 /* Question files: try the website first; if it is slow (3.5s) or fails, also fetch the same file straight from
    the GitHub repo (calix02-stack/UTME-HOST, branch main). Whichever answers first with a good file wins. */
@@ -34936,7 +34937,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var c = view.type === 'c' ? comm(view.id) : null, m = view.sel != null && view.rows ? view.rows[view.sel] : null;
     if (m) {
       var can = canDelete(m);
-      head.className = 'sel'; head.innerHTML = '<button class="mc-ib" data-a="unsel" aria-label="Cancel selection">' + ic('close', 24) + '</button><div class="mc-ht"><b>1 selected</b></div><button class="mc-ib" data-a="reply" data-k="' + view.sel + '" aria-label="Reply">' + ic('reply', 22) + '</button>' + (can ? '<button class="mc-ib" data-a="delask" data-k="' + view.sel + '" aria-label="Delete message">' + ic('trash', 22) + '</button>' : '') + (!mine0(m) ? '<button class="mc-ib" data-a="report" data-k="' + view.sel + '" aria-label="Report message">' + ic('flag', 22) + '</button>' : '');
+      head.className = 'sel'; head.innerHTML = '<button class="mc-ib" data-a="unsel" aria-label="Cancel selection">' + ic('close', 24) + '</button><div class="mc-ht"><b>1 selected</b></div><button class="mc-ib" data-a="reply" data-k="' + view.sel + '" aria-label="Reply">' + ic('reply', 22) + '</button>' + (can ? '<button class="mc-ib" data-a="delask" data-k="' + view.sel + '" aria-label="Delete message">' + ic('trash', 22) + '</button>' : '') + (!mine0(m) && !isAdminUid(m.user_id || m.sender) ? '<button class="mc-ib" data-a="report" data-k="' + view.sel + '" aria-label="Report message">' + ic('flag', 22) + '</button>' : '');
       return;
     }
     var title = view.title || 'Chat', subt = c ? ((S.counts[c.id] || 0) + ' member' + ((S.counts[c.id] || 0) === 1 ? '' : 's') + (c.locked ? ' \u00B7 locked' : '')) : deptOf(view.id);
@@ -35034,7 +35035,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       var p = ids.length ? await supabase.from('mu_people').select('user_id,display_name').in('user_id', ids) : { data: [] }, nm = {}; (p.data || []).forEach(function (x) { nm[x.user_id] = x.display_name; });
       var mh = bg.querySelector('#mc-mh'), ml = bg.querySelector('#mc-mem'); if (!ml) return; mh.textContent = 'Members (' + ids.length + ')';
       ml.innerHTML = (r.data || []).map(function (m) { var n = same(m.user_id, me()) ? myName() + ' (You)' : ((S.nmap && S.nmap[m.user_id]) || nm[m.user_id] || 'Student');
-        return '<div class="mc-li" style="padding:8px 0;min-height:58px;cursor:default">' + avatar(m.user_id, n) + '<div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + esc(n) + (m.role === 'owner' ? '<span class="mc-tag">Group admin</span>' : '') + '</b>' + (!same(m.user_id, me()) ? '<span style="display:flex;gap:6px;flex:none"><button class="mc-btn g" data-a="reportu" data-i="' + esc(m.user_id) + '" data-n="' + esc(n) + '">Report</button>' + (siteAdmin() ? '<button class="mc-btn g" data-a="restrict" data-i="' + esc(m.user_id) + '" data-n="' + esc(n) + '">Restrict</button><button class="mc-btn r" data-a="remove" data-i="' + esc(m.user_id) + '">Remove</button>' : '') + '</span>' : '') + '</div>' + (deptOf(m.user_id) ? '<div class="mc-l2"><span>' + esc(deptOf(m.user_id)) + '</span></div>' : '') + '</div></div>'; }).join('');
+        return '<div class="mc-li" style="padding:8px 0;min-height:58px;cursor:default">' + avatar(m.user_id, n) + '<div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + esc(n) + (m.role === 'owner' ? '<span class="mc-tag">Group admin</span>' : '') + '</b>' + (!same(m.user_id, me()) ? '<span style="display:flex;gap:6px;flex:none">' + ((m.role === 'owner' || isAdminUid(m.user_id)) ? '' : '<button class="mc-btn g" data-a="reportu" data-i="' + esc(m.user_id) + '" data-n="' + esc(n) + '">Report</button>') + (siteAdmin() ? '<button class="mc-btn g" data-a="restrict" data-i="' + esc(m.user_id) + '" data-n="' + esc(n) + '">Restrict</button><button class="mc-btn r" data-a="remove" data-i="' + esc(m.user_id) + '">Remove</button>' : '') + '</span>' : '') + '</div>' + (deptOf(m.user_id) ? '<div class="mc-l2"><span>' + esc(deptOf(m.user_id)) + '</span></div>' : '') + '</div></div>'; }).join('');
     } catch (e) { var ml2 = bg.querySelector('#mc-mem'); if (ml2) ml2.innerHTML = '<p>Could not load members.</p>'; }
   }
   function newGroupSheet() { sheet('<h3>New group</h3><p>Anyone on MyUTME can find and join it.</p><input id="mc-n" type="text" placeholder="Group name" maxlength="50"><input id="mc-d" type="text" placeholder="What is it about? (optional)" maxlength="140"><button class="mc-btn full" data-a="create">Create group</button>'); var n = document.getElementById('mc-n'); if (n) setTimeout(function () { n.focus(); }, 120); }
@@ -35132,7 +35133,11 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
 
   /* ---------- department groups (admin) + Home card ---------- */
   var DEPTS = ['Science', 'Art', 'Commercial'];
-  function deptGroupOf(list, d) { d = String(d || '').toLowerCase(); return (list || []).filter(function (c) { return String(c.name || '').toLowerCase().indexOf(d) === 0; })[0] || null; }
+  function deptGroupOf(list, d) {
+    d = String(d || '').toLowerCase(); var al = d === 'commercial' ? ['commercial', 'commerce', 'business'] : d === 'art' ? ['art', 'arts'] : [d], best = null, bs = 0;
+    (list || []).forEach(function (c) { var n = String(c.name || '').toLowerCase().replace(/^[^a-z]+/, ''), sc = 0; al.forEach(function (a) { if (n.indexOf(a) === 0) sc = Math.max(sc, 3); else if (new RegExp('\\b' + a + '\\b').test(n)) sc = Math.max(sc, 2); }); if (sc > bs) { bs = sc; best = c; } });
+    return best;
+  }
   function setupErr(er) { toast(/mu_add_department|function|schema cache|does not exist/i.test(String(er && (er.message || er.details))) ? 'Run community-departments.sql in Supabase once, then try again.' : (/row-level|policy|admin/i.test(String(er && er.message)) ? 'Only the admin can do this.' : 'Something went wrong. Please try again.')); }
   async function setupDept(btn) {
     if (!siteAdmin()) return; if (btn) btn.disabled = true;
@@ -35204,20 +35209,31 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   function visited() { try { return localStorage.getItem('mu_comm_visited_' + me()) === '1'; } catch (e) { return false; } }
   function markVisited() { try { if (me()) localStorage.setItem('mu_comm_visited_' + me(), '1'); } catch (e) {} }
   var RP = null, SELECT_CSS = 'width:100%;border:1.5px solid #D4DCD3;border-radius:14px;padding:13px 14px;font:16px system-ui;margin:0 0 10px;background:#fff;color:#10241A';
+  /* The admin (group owner) cannot be reported. */
+  var ADM = {};
+  function isAdminUid(uid) {
+    if (!uid) return false; if (ADM[uid]) return true;
+    if (siteAdmin() && same(uid, me())) return true;
+    var cs = S.comms || []; for (var i = 0; i < cs.length; i++) { if (cs[i].owner_id && same(cs[i].owner_id, uid)) return true; }
+    return false;
+  }
+  async function loadAdminIds() { if (!me() || !window.supabase) return; try { var r = await supabase.from('mu_communities').select('owner_id').limit(300); (r.data || []).forEach(function (x) { if (x.owner_id) ADM[x.owner_id] = 1; }); } catch (e) {} }
+  setTimeout(loadAdminIds, 2500); setInterval(loadAdminIds, 300000);
   function reportSheet(t) {
+    if (isAdminUid(t.uid)) { toast('The admin cannot be reported. For any issue, message support instead.'); return; }
     RP = t;
     sheet('<h3>Report ' + esc(t.name) + '</h3><p>Tell us what happened. Only the admin sees your report.</p>' + (t.ex ? '<p style="background:#F0F4EF;border-radius:12px;padding:10px 12px;color:#10241A;word-break:break-word">\u201C' + esc(String(t.ex).slice(0, 160)) + '\u201D</p>' : '') +
       '<select id="mc-rr" style="' + SELECT_CSS + '"><option>Abuse or bullying</option><option>Harassment or threats</option><option>Inappropriate content</option><option>Spam or scam</option><option>Sharing exam answers or cheating</option><option>Other</option></select>' +
       '<input id="mc-rn" type="text" maxlength="200" placeholder="Add details (optional)"><button class="mc-btn r full" data-a="rsend">Send report</button><button class="mc-btn g full" data-a="closesheet">Cancel</button>');
   }
   async function sendReport(b) {
-    if (!RP) return; var rs = document.getElementById('mc-rr').value, nt = (document.getElementById('mc-rn').value || '').trim(); b.disabled = true;
+    if (!RP) return; if (isAdminUid(RP.uid)) { closeSheet(); toast('The admin cannot be reported.'); return; } var rs = document.getElementById('mc-rr').value, nt = (document.getElementById('mc-rn').value || '').trim(); b.disabled = true;
     try { var r = await supabase.from('mu_reports').insert([{ reporter: me(), reported_user: RP.uid, kind: RP.kind, community_id: RP.cid, message_id: String(RP.mid || ''), excerpt: String(RP.ex || '').slice(0, 300), reason: rs, note: nt }]); if (r.error) throw r.error; closeSheet(); toast('Report sent. The admin will review it.'); }
     catch (e) { b.disabled = false; toast('Could not send the report. Please try again.'); }
   }
   function dmSheet() {
     if (!view || view.type !== 'd') return; var u = view.id, n = view.title || nameOf(u);
-    sheet('<div class="mc-ginfo">' + avatar(u, n) + '<b>' + esc(n) + '</b><span>' + esc(deptOf(u) || 'MyUTME student') + '</span></div><button class="mc-btn r full" data-a="reportu" data-i="' + esc(u) + '" data-n="' + esc(n) + '">Report this student</button>' + (siteAdmin() ? '<button class="mc-btn g full" data-a="restrict" data-i="' + esc(u) + '" data-n="' + esc(n) + '">Restrict from chatting</button>' : '') + '<button class="mc-btn g full" data-a="closesheet">Close</button>');
+    sheet('<div class="mc-ginfo">' + avatar(u, n) + '<b>' + esc(n) + '</b><span>' + esc(deptOf(u) || 'MyUTME student') + '</span></div>' + (isAdminUid(u) ? '' : '<button class="mc-btn r full" data-a="reportu" data-i="' + esc(u) + '" data-n="' + esc(n) + '">Report this student</button>') + (siteAdmin() ? '<button class="mc-btn g full" data-a="restrict" data-i="' + esc(u) + '" data-n="' + esc(n) + '">Restrict from chatting</button>' : '') + '<button class="mc-btn g full" data-a="closesheet">Close</button>');
   }
   function restrictSheet(uid, name) {
     if (!siteAdmin()) return;
@@ -35299,6 +35315,210 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(function () { try { if (typeof subscribeToPush === 'function') subscribeToPush(); } catch (e) {} }, 4000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+<style id="mu-topbar-fix">
+/* Home top bar: tidy single row - menu | brand + version | community + bell */
+.topbar:not(.topbar-plain){gap:8px!important}
+.topbar:not(.topbar-plain) .topbar-left{flex:0 0 auto!important}
+.topbar:not(.topbar-plain) .topbar-center{flex:1 1 auto!important;min-width:0!important;justify-content:flex-start!important;overflow:hidden}
+.topbar:not(.topbar-plain) .brand{display:flex!important;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:0;gap:6px!important}
+.topbar:not(.topbar-plain) .brand>svg{flex:0 0 auto;width:28px!important;height:28px!important}
+.topbar:not(.topbar-plain) .brand span{font-size:17px!important}
+.topbar:not(.topbar-plain) .brand .app-version-badge{font-size:9px!important;padding:2px 7px!important;margin-left:2px!important;flex:0 0 auto;line-height:1.2;white-space:nowrap}
+.topbar:not(.topbar-plain) .topbar-right{flex:0 0 auto!important;gap:8px!important;align-items:center;display:flex}
+.topbar:not(.topbar-plain) .topbar-right .icon-btn{flex:0 0 36px;width:36px!important;height:36px!important;min-width:36px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:50%!important;background:rgba(255,255,255,.16)}
+.topbar:not(.topbar-plain) .topbar-right .icon-btn.labeled[data-action="open-community"] span{display:none!important}
+@media (min-width:470px){
+.topbar:not(.topbar-plain) .topbar-right .icon-btn.labeled[data-action="open-community"]{flex:0 0 auto;width:auto!important;padding:0 13px 0 11px!important;border-radius:999px!important;gap:6px}
+.topbar:not(.topbar-plain) .topbar-right .icon-btn.labeled[data-action="open-community"] span{display:inline!important;font-size:13px;font-weight:800;color:#fff}
+}
+</style>
+<script id="myutme-courses">
+/* MyUTME Subject Combination (Courses) v1
+   Route: /subject-combination  (also /courses, and subjects.<domain> / courses.<domain>)
+   Self-contained: wraps renderView, adds a Home card, search, categories, Ask Enzo AI, Ask Admin (free consultant). */
+(function () {
+  'use strict';
+  var WA = '2347072853151', WA_SHOW = '0707 285 3151';
+  var SUBJ = { Eng: 'Use of English', Math: 'Mathematics', Phy: 'Physics', Chem: 'Chemistry', Bio: 'Biology', Agr: 'Agricultural Science', Eco: 'Economics', Gov: 'Government', Lit: 'Literature in English', CRK: 'Christian Religious Studies', IRK: 'Islamic Studies', His: 'History', Geo: 'Geography', Com: 'Commerce', Acc: 'Principles of Accounts', Art: 'Fine Art', Mus: 'Music', Fre: 'French', Yor: 'Yoruba', Igb: 'Igbo', Hau: 'Hausa', Hec: 'Home Economics', Cmp: 'Computer Studies', Phe: 'Physical and Health Education', Civ: 'Civic Education' };
+  var SCI = 'Bio,Chem,Phy', ENG = 'Math,Phy,Chem', COMP = 'Math,Phy,Chem/Bio/Agr/Eco/Geo', LAW = 'Lit,Gov,CRK/IRK/His/Eco', SOC = 'Eco,Gov,Lit/Geo/His/CRK', BUS = 'Math,Eco,Acc/Com/Gov', ART = 'Lit,Gov,CRK/His/IRK', AGR = 'Agr,Chem,Bio/Phy';
+  /* [id, label, emoji, default combo, note, [courses: "Name" or "Name|combo"]] */
+  var CATS = [
+    ['health', 'Medicine and Health', '🩺', SCI, "O'Level: credits in English, Mathematics, Biology, Chemistry and Physics. Medicine, Dentistry and Pharmacy are very competitive, so aim for a high UTME score.", [
+      'Medicine and Surgery', 'Dentistry and Dental Surgery', 'Pharmacy', 'Nursing Science', 'Medical Laboratory Science', 'Physiotherapy', 'Radiography and Radiation Science', 'Optometry', 'Anatomy', 'Human Physiology', 'Medical Biochemistry', 'Pharmacology', 'Public Health', 'Nutrition and Dietetics', 'Veterinary Medicine', 'Environmental Health Science', 'Health Information Management|Bio,Chem,Phy/Math/Eco', 'Medical Rehabilitation', 'Occupational Therapy', 'Audiology', 'Speech and Language Pathology', 'Prosthetics and Orthotics', 'Dental Technology', 'Dental Therapy', 'Community Health', 'Pharmaceutical Technology', 'Pharmaceutical Microbiology', 'Pharmaceutical Chemistry', 'Clinical Pharmacy', 'Midwifery', 'Haematology and Blood Transfusion', 'Histopathology', 'Medical Microbiology', 'Chemical Pathology', 'Immunology', 'Neuroscience', 'Biomedical Science', 'Biomedical Technology', 'Cardiopulmonary Technology', 'Health Education', 'Anaesthesia Technology', 'Orthoptics', 'Podiatry', 'Chiropractic Science', 'Traditional Medicine', 'Medical Imaging', 'Molecular Medicine', 'Toxicology', 'Epidemiology', 'Sports Medicine', 'Forensic Medicine', 'Dermatology Science', 'Paramedic Science', 'Veterinary Nursing', 'Animal Health Technology']],
+    ['eng', 'Engineering', '⚙️', ENG, "O'Level: credits in English, Mathematics, Physics, Chemistry (and Further Maths or Technical Drawing helps). Some schools also accept a Biology or Economics option.", [
+      'Civil Engineering', 'Mechanical Engineering', 'Electrical and Electronics Engineering', 'Electrical Engineering', 'Electronic Engineering', 'Chemical Engineering', 'Petroleum Engineering', 'Computer Engineering', 'Agricultural Engineering', 'Mechatronics Engineering', 'Aerospace Engineering', 'Aeronautical Engineering', 'Marine Engineering', 'Mining Engineering', 'Metallurgical and Materials Engineering', 'Materials Science Engineering', 'Biomedical Engineering', 'Systems Engineering', 'Industrial and Production Engineering', 'Structural Engineering', 'Water Resources Engineering', 'Food Science and Technology Engineering', 'Polymer and Textile Engineering', 'Telecommunications Engineering', 'Petrochemical Engineering', 'Naval Architecture', 'Automotive Engineering', 'Environmental Engineering', 'Gas Engineering', 'Geological Engineering', 'Geomatic Engineering', 'Biochemical Engineering', 'Control and Instrumentation Engineering', 'Power and Machine Engineering', 'Manufacturing Engineering', 'Energy Engineering', 'Renewable Energy Engineering', 'Robotics Engineering', 'Mining and Mineral Processing', 'Ceramic Engineering', 'Welding Engineering', 'Building Services Engineering', 'Transport Engineering', 'Railway Engineering', 'Software Engineering (Eng. Faculty)|Math,Phy,Chem/Bio/Eco/Geo', 'Nuclear Engineering', 'Offshore Engineering', 'Acoustical Engineering', 'Textile Technology', 'Wood Products Engineering', 'Pulp and Paper Technology', 'Chemical and Polymer Engineering', 'Industrial Engineering', 'Engineering Physics']],
+    ['comp', 'Computing and ICT', '💻', COMP, "UTME: Mathematics and Physics plus one of Chemistry, Biology, Agricultural Science, Economics or Geography (it differs by school). O'Level: English, Mathematics, Physics and one more science or Economics.", [
+      'Computer Science', 'Software Engineering', 'Information Technology', 'Cybersecurity', 'Data Science', 'Information Systems', 'Artificial Intelligence', 'Machine Learning', 'Computer Information Systems', 'Informatics', 'Network Engineering', 'Business Information Technology', 'Library and Information Technology', 'Game Development', 'Cloud Computing', 'Robotics and Automation', 'Bioinformatics|Bio,Chem,Math/Phy', 'Mobile Computing', 'Web Technology', 'Computer Technology', 'Information and Communication Technology', 'Data Analytics', 'Digital Forensics', 'Blockchain Technology', 'Computer Science and Mathematics', 'Computer Science with Economics|Math,Eco,Phy/Geo/Chem', 'Telecommunication Science', 'Management Information Systems|Math,Eco,Acc/Com/Gov', 'Computational Science', 'Human-Computer Interaction', 'Embedded Systems', 'Internet of Things', 'Quantum Computing', 'Computer Animation', 'Multimedia Technology', 'Health Informatics|Bio,Chem,Math/Phy', 'Geoinformatics|Math,Phy,Geo/Chem', 'Data Engineering', 'Computer Networking and Security', 'Digital Media Technology']],
+    ['sci', 'Pure and Applied Sciences', '🔬', 'Bio,Chem,Phy/Math', "O'Level: credits in English, Mathematics and the sciences for your course (Biology, Chemistry, Physics).", [
+      'Biochemistry', 'Microbiology', 'Biology', 'Botany', 'Zoology', 'Plant Science and Biotechnology', 'Biotechnology', 'Marine Biology', 'Genetics', 'Environmental Biology', 'Cell Biology', 'Parasitology', 'Entomology', 'Hydrobiology', 'Applied Biology', 'Animal and Environmental Biology', 'Molecular Biology', 'Industrial Chemistry|Chem,Phy,Math/Bio', 'Chemistry|Chem,Phy,Math/Bio', 'Pure and Applied Chemistry|Chem,Phy,Math/Bio', 'Petroleum Chemistry|Chem,Phy,Math', 'Polymer Science|Chem,Phy,Math', 'Geochemistry|Chem,Phy,Math', 'Forensic Science|Chem,Bio,Phy', 'Food Science and Technology|Chem,Bio,Phy/Agr/Math', 'Textile Science|Chem,Phy,Math/Bio', 'Physics|Math,Phy,Chem', 'Applied Physics|Math,Phy,Chem', 'Physics with Electronics|Math,Phy,Chem', 'Astronomy and Astrophysics|Math,Phy,Chem', 'Biophysics|Math,Phy,Bio/Chem', 'Nanoscience|Math,Phy,Chem', 'Mathematics|Math,Phy,Chem/Eco/Geo/Bio', 'Pure and Applied Mathematics|Math,Phy,Chem/Eco/Geo/Bio', 'Statistics|Math,Phy/Eco/Geo,Chem/Bio/Agr/Com', 'Mathematics and Statistics|Math,Phy/Eco,Chem/Bio/Geo', 'Operations Research|Math,Phy/Eco,Chem/Geo', 'Geology|Chem,Phy,Math/Bio/Geo', 'Applied Geophysics|Math,Phy,Chem', 'Geophysics|Math,Phy,Chem', 'Meteorology and Climate Science|Math,Phy,Chem/Geo', 'Oceanography|Math,Phy,Chem/Bio/Geo', 'Environmental Science|Bio,Chem,Phy/Geo/Math', 'Science Laboratory Technology|Chem,Phy,Bio/Math', 'Mineral and Petroleum Resources Technology|Chem,Phy,Math', 'Remote Sensing|Math,Phy,Geo/Chem', 'Soil Science|Chem,Bio,Agr/Phy', 'Fisheries and Aquaculture|Bio,Chem,Agr/Phy', 'Wildlife and Ecotourism|Bio,Chem,Agr/Geo', 'Biomedical Science|Bio,Chem,Phy', 'Toxicology and Pharmacology|Bio,Chem,Phy', 'Brewing Science|Chem,Bio,Phy/Math', 'Cosmetic Science|Chem,Bio,Phy', 'Climate Change Science|Chem,Phy,Geo/Bio/Math', 'Materials Science|Chem,Phy,Math', 'Science Education (Integrated Science)|Bio,Chem,Phy']],
+    ['agric', 'Agriculture and Forestry', '🌾', AGR, "O'Level: credits in English, Mathematics, Chemistry, Biology and Agricultural Science (Physics for some).", [
+      'Agriculture', 'Agricultural Economics', 'Agricultural Extension and Rural Development', 'Agronomy', 'Animal Science', 'Animal Production', 'Crop Science', 'Crop Production', 'Soil Science and Land Management', 'Forestry and Wildlife Management', 'Fisheries and Aquaculture', 'Food Science and Technology', 'Horticulture', 'Agricultural Biotechnology', 'Agribusiness', 'Agricultural Engineering|Math,Phy,Chem', 'Dairy Science', 'Poultry Science', 'Pasture and Range Management', 'Plant Breeding and Seed Technology', 'Plant Pathology', 'Crop Protection', 'Agricultural Meteorology|Agr,Phy,Chem/Math', 'Agricultural Technology', 'Veterinary Public Health|Bio,Chem,Phy', 'Apiculture and Beekeeping', 'Floriculture', 'Water and Land Resources Management', 'Post-Harvest Technology', 'Food Technology', 'Agricultural Education', 'Home Science and Management|Chem,Bio,Hec/Agr', 'Rural Sociology and Extension', 'Precision Agriculture', 'Sustainable Agriculture', 'Agroforestry', 'Aquatic Science', 'Ranch Management']],
+    ['env', 'Architecture and Environment', '🏗️', 'Math,Phy,Chem', "Architecture, Building and Surveying are numerate courses. O'Level: English, Mathematics, Physics and one more of Chemistry, Geography, Fine Art or Technical Drawing.", [
+      'Architecture|Math,Phy,Chem/Art/Geo', 'Building Technology', 'Quantity Surveying|Math,Phy,Chem/Eco/Geo', 'Estate Management|Math,Eco,Geo/Gov/Com/Acc', 'Urban and Regional Planning|Math,Geo,Eco/Phy/Chem', 'Surveying and Geoinformatics|Math,Phy,Chem/Geo', 'Landscape Architecture|Math,Phy,Chem/Bio/Agr/Art', 'Environmental Management|Chem,Bio,Phy/Geo/Math', 'Industrial Design|Art,Math,Phy/Chem', 'Interior Design|Art,Math,Phy/Chem', 'Construction Management|Math,Phy,Chem/Eco', 'Facilities Management|Math,Eco,Phy/Geo/Com', 'Real Estate and Property Management|Math,Eco,Geo/Gov/Com', 'Geomatics|Math,Phy,Chem/Geo', 'Remote Sensing and GIS|Math,Phy,Geo/Chem', 'Cartography|Math,Geo,Phy/Eco', 'Urban Design|Math,Phy,Geo/Art', 'Housing and Urban Development|Math,Geo,Eco/Phy', 'Town Planning|Math,Geo,Eco/Phy/Chem', 'Environmental Design|Art,Math,Phy/Chem/Geo', 'Environmental Health and Safety|Bio,Chem,Phy', 'Disaster Risk Management|Geo,Eco,Math/Bio/Gov', 'Sustainable Development|Geo,Eco,Bio/Math/Gov', 'Land Administration|Math,Geo/Eco,Gov/Com/Phy', 'Heritage Conservation|Art,Lit,Geo/His']],
+    ['law', 'Law', '⚖️', LAW, "UTME: Literature in English, Government and one of CRS, IRS, History or Economics (schools differ). O'Level: English, Literature, Government/History and 2 more credits, with English a must.", [
+      'Law (LL.B)', 'Common Law', 'Civil Law', 'Islamic Law (Sharia)|Lit,Gov,IRK', 'Common and Islamic Law|Lit,Gov,IRK/CRK', 'Public Law', 'Private and Property Law', 'Commercial and Industrial Law', 'Jurisprudence and International Law', 'International Law and Diplomacy', 'Criminal Law and Justice', 'Human Rights Law', 'Environmental Law', 'Energy and Natural Resources Law', 'Tax Law', 'Maritime Law', 'Intellectual Property Law', 'Legal Studies', 'Paralegal Studies']],
+    ['social', 'Social and Management Sciences', '🏛️', SOC, "O'Level: English, Mathematics, Economics, Government and 1 more credit. Mathematics is needed for most schools.", [
+      'Economics|Eco,Math,Gov/Geo/Com/Acc', 'Political Science|Gov,Eco,Lit/CRK/His/Geo', 'Sociology|Eco,Gov,Lit/Geo/His', 'Psychology|Eco,Gov/Bio,Lit/Geo/Bio', 'Geography|Geo,Math/Eco,Gov/Bio/Phy/Chem', 'International Relations|Gov,Eco,Lit/His/CRK', 'Public Administration|Gov,Eco,Lit/Acc/Com/Math', 'Criminology and Security Studies|Gov,Eco,Lit/CRK/Geo', 'Social Work|Eco,Gov,Lit/Geo/CRK', 'Library and Information Science|Lit,Gov/Eco,Geo/CRK/His', 'Peace and Conflict Studies|Gov,Eco,Lit/His/CRK', 'Demography and Social Statistics|Math,Eco,Geo/Gov', 'Anthropology|Eco,Gov,Lit/Geo/His/CRK', 'Human Resource Management|Eco,Gov,Math/Acc/Com', 'Development Studies|Eco,Gov,Geo/Lit', 'Transport Management|Math,Eco,Geo/Gov/Com', 'Industrial Relations and Personnel Management|Eco,Gov,Math/Com/Acc', 'Local Government Studies|Gov,Eco,Lit/His', 'Urban Studies|Geo,Eco,Gov/Math', 'Gender Studies|Gov,Eco,Lit/CRK', 'Human Geography|Geo,Eco,Gov/Math', 'Physical Geography|Geo,Math,Phy/Chem/Bio', 'Strategic Studies|Gov,Eco,His/Lit', 'Intelligence and Security|Gov,Eco,Lit/His', 'Conflict Resolution|Gov,Eco,Lit/CRK', 'Regional Studies|Gov,Eco,Geo/His', 'Cooperative Economics and Management|Eco,Math,Com/Acc/Gov', 'Environmental Economics|Eco,Math,Geo/Gov', 'Development Economics|Eco,Math,Gov/Geo', 'Behavioural Science|Eco,Gov,Bio/Lit', 'Political Economy|Gov,Eco,Math/Lit', 'Philosophy, Politics and Economics|Gov,Eco,Lit/His/Math', 'Politics and Law|Gov,Lit,Eco/His/CRK', 'Public Policy|Gov,Eco,Lit/Math', 'Counselling Psychology|Eco,Gov/Bio,Lit/CRK', 'Forensic Psychology|Eco,Bio,Gov/Lit', 'Industrial Psychology|Eco,Gov/Bio,Math/Lit']],
+    ['biz', 'Business and Management', '💼', BUS, "UTME: Mathematics and Economics plus one of Principles of Accounts, Commerce or Government (schools differ). O'Level: English, Mathematics, Economics + 2 more credits (Accounting and Commerce help).", [
+      'Accounting', 'Banking and Finance', 'Business Administration', 'Marketing', 'Insurance', 'Actuarial Science|Math,Eco,Phy/Acc/Geo/Chem', 'Entrepreneurship', 'Procurement and Supply Chain Management', 'Taxation', 'Finance', 'Business Management', 'Industrial Relations and Personnel Management|Eco,Gov,Math/Com/Acc', 'Office Technology and Management|Eco,Com/Acc,Math/Gov', 'Public Sector Accounting|Math,Eco,Acc/Com', 'Cooperative Management|Math,Eco,Com/Acc', 'Logistics and Transport Management|Math,Eco,Geo/Com/Gov', 'Hospitality and Tourism Management|Eco,Math/Com/Geo,Gov/Acc/Hec', 'Human Resource Management|Eco,Math,Gov/Com/Acc', 'Marketing and Sales|Eco,Math,Com/Acc/Gov', 'Business Economics', 'International Business', 'Project Management', 'Investment Management|Math,Eco,Acc/Com', 'Risk Management and Insurance', 'Real Estate Finance|Math,Eco,Acc/Geo', 'Supply Chain and Operations Management', 'Digital Marketing|Eco,Math,Com/Acc', 'E-Commerce|Math,Eco,Com/Acc/Phy', 'Financial Technology (FinTech)|Math,Eco,Phy/Acc/Com', 'Management Science|Math,Eco,Acc/Com', 'Corporate Governance|Eco,Gov,Math/Acc/Com', 'Public Relations and Advertising|Lit,Gov,Eco/CRK/Com', 'Retail Management|Math,Eco,Com/Acc', 'Sales Management|Math,Eco,Com/Acc', 'Banking and Insurance', 'Auditing and Forensic Accounting', 'Cost Accounting|Math,Eco,Acc/Com', 'Treasury Management|Math,Eco,Acc', 'Wealth Management|Math,Eco,Acc/Com', 'Maritime Business|Math,Eco,Geo/Com']],
+    ['edu', 'Education', '🎓', 'Eco,Gov,Lit/Geo/His/CRK', "Education courses combine Education with a teaching subject. Pick the subject you will teach, then choose the matching UTME subjects below (they usually follow that teaching subject).", [
+      'Education and Biology|Bio,Chem,Phy/Math/Agr', 'Education and Chemistry|Chem,Phy,Math/Bio', 'Education and Physics|Phy,Math,Chem', 'Education and Mathematics|Math,Phy,Chem/Eco/Geo', 'Education and Computer Science|Math,Phy,Chem/Bio/Eco/Geo', 'Education and Economics|Eco,Math,Gov/Geo/Com/Acc', 'Education and Geography|Geo,Math/Eco,Gov/Bio/Phy', 'Education and Government|Gov,Eco,Lit/His/CRK', 'Education and History|His,Gov,Lit/CRK/Eco', 'Education and English Language|Lit,Gov,CRK/His/IRK/Eco', 'Education and Literature|Lit,Gov,CRK/His/IRK', 'Education and Christian Religious Studies|CRK,Lit,Gov/His', 'Education and Islamic Studies|IRK,Lit,Gov/His', 'Education and French|Fre,Lit,Gov/CRK/His', 'Education and Yoruba|Yor,Lit,His/Gov/CRK', 'Education and Igbo|Igb,Lit,His/Gov/CRK', 'Education and Hausa|Hau,Lit,His/Gov/IRK', 'Education and Music|Mus,Lit,Gov/CRK', 'Education and Fine Art|Art,Lit,Gov/Geo/Math', 'Education and Agricultural Science|Agr,Chem,Bio/Phy', 'Education and Home Economics|Hec,Bio,Chem/Agr', 'Education and Integrated Science|Bio,Chem,Phy', 'Education and Social Studies|Eco,Gov,Geo/His/CRK', 'Education and Business Education|Eco,Acc,Com/Math/Gov', 'Education and Accounting|Math,Eco,Acc/Com', 'Education and Office Technology|Eco,Com,Acc/Gov/Math', 'Education and Marketing|Eco,Com,Math/Acc', 'Educational Management|Eco,Gov,Lit/CRK/Geo', 'Guidance and Counselling|Eco,Gov,Lit/CRK/Bio', 'Early Childhood Education|Eco,Gov,Lit/CRK/Bio', 'Primary Education Studies|Eco,Gov,Lit/CRK/Geo', 'Special Education|Eco,Gov,Lit/CRK/Bio', 'Adult and Non-Formal Education|Eco,Gov,Lit/CRK', 'Educational Technology|Math,Eco,Phy/Gov', 'Library Education|Lit,Gov,Eco/CRK', 'Physical and Health Education|Phe,Bio,Chem/Phy/Eco', 'Human Kinetics and Health Education|Phe,Bio,Chem/Phy/Eco', 'Technical Education|Math,Phy,Chem', 'Industrial Technical Education|Math,Phy,Chem', 'Electrical and Electronics Technology Education|Math,Phy,Chem', 'Mechanical Technology Education|Math,Phy,Chem', 'Building Technology Education|Math,Phy,Chem', 'Woodwork Technology Education|Math,Phy,Chem', 'Curriculum Studies|Eco,Gov,Lit/CRK', 'Educational Psychology|Eco,Gov,Lit/Bio/CRK', 'Science Education|Bio,Chem,Phy', 'Language Education|Lit,Gov,CRK/His', 'Arts Education|Lit,Gov,CRK/His/Art/Mus', 'Teacher Education Science|Bio,Chem,Phy']],
+    ['arts', 'Arts and Humanities', '📚', ART, "UTME: Literature in English plus two arts subjects such as Government, CRS, IRS or History. O'Level: English, Literature in English and 3 more credits (Government, History or CRS).", [
+      'English Language|Lit,Gov,CRK/His/IRK', 'English and Literary Studies|Lit,Gov,CRK/His/IRK', 'Linguistics|Lit,Gov,CRK/His/Fre', 'History and International Studies|His,Gov,Lit/CRK/Eco', 'Philosophy|Lit,Gov,CRK/His/Eco', 'Religious Studies|CRK,Lit,Gov/His', 'Christian Religious Studies|CRK,Lit,Gov/His', 'Islamic Studies|IRK,Lit,Gov/His', 'Theology|CRK,Lit,Gov/His', 'Divinity|CRK,Lit,Gov/His', 'Arabic|IRK,Lit,Gov/His', 'Archaeology|His,Gov,Lit/Geo/CRK', 'Classical Studies|Lit,Gov,His/CRK', 'African Studies|His,Gov,Lit/Geo/CRK', 'Cultural Studies|Lit,Gov,His/CRK', 'History and Strategic Studies|His,Gov,Lit/CRK', 'Comparative Religion|CRK,Lit,Gov/IRK/His', 'Literature in English|Lit,Gov,CRK/His/IRK', 'English and Communication Studies|Lit,Gov,CRK/His/Eco', 'Egyptology|His,Lit,Gov/CRK', 'Medieval Studies|His,Lit,Gov/CRK', 'Museum Studies|His,Lit,Art/Gov', 'Heritage Studies|His,Lit,Gov/Art', 'Biblical Studies|CRK,Lit,Gov/His', 'Hebrew and Biblical Studies|CRK,Lit,Gov/His', 'Pentecostal Studies|CRK,Lit,Gov/His', 'Church History|CRK,His,Lit/Gov', 'Pastoral Studies|CRK,Lit,Gov/His', 'Ethics and Moral Philosophy|CRK,Lit,Gov/His', 'Peace and Strategic Studies|Gov,His,Lit/Eco']],
+    ['lang', 'Languages and Linguistics', '🗣️', 'Lit,Gov,CRK/His', "For language courses, take the language itself in UTME where it is offered (French, Yoruba, Igbo, Hausa) alongside Literature and an arts subject.", [
+      'French|Fre,Lit,Gov/CRK/His', 'French and International Studies|Fre,Lit,Gov/His/Eco', 'Yoruba|Yor,Lit,His/Gov/CRK', 'Igbo|Igb,Lit,His/Gov/CRK', 'Hausa|Hau,Lit,His/Gov/IRK', 'Efik/Ibibio|Lit,Gov,CRK/His', 'Edo|Lit,Gov,CRK/His', 'Urhobo|Lit,Gov,CRK/His', 'Tiv|Lit,Gov,CRK/His', 'Kanuri|Lit,Gov,His/IRK', 'Fulfulde|Lit,Gov,His/IRK', 'Nigerian Languages|Lit,Gov,His/CRK', 'Linguistics and Nigerian Languages|Lit,Gov,His/CRK', 'German|Lit,Gov,Fre/CRK/His', 'Spanish|Lit,Gov,Fre/CRK/His', 'Portuguese|Lit,Gov,Fre/CRK/His', 'Russian|Lit,Gov,Fre/CRK/His', 'Chinese Language|Lit,Gov,Fre/CRK/His', 'Japanese Language|Lit,Gov,Fre/CRK/His', 'Korean Language|Lit,Gov,Fre/CRK/His', 'Italian|Lit,Gov,Fre/CRK/His', 'Swahili|Lit,Gov,His/CRK', 'Translation and Interpretation|Lit,Gov,Fre/CRK/His', 'Applied Linguistics|Lit,Gov,CRK/His/Fre', 'Communication and Language Arts|Lit,Gov,CRK/His/Eco', 'Language and Communication Studies|Lit,Gov,CRK/His/Eco', 'Arabic and Islamic Studies|IRK,Lit,Gov/His']],
+    ['media', 'Creative Arts and Media', '🎨', 'Lit,Gov,CRK/Art/His/Eco', "UTME: Literature in English plus two of Government, CRS, Economics, Art or Music (schools differ). A portfolio may be required for Art, Design and Film courses.", [
+      'Mass Communication|Lit,Gov,Eco/CRK/Com', 'Journalism|Lit,Gov,Eco/CRK', 'Broadcasting|Lit,Gov,Eco/CRK', 'Public Relations|Lit,Gov,Eco/CRK/Com', 'Advertising|Lit,Gov,Eco/Com/CRK', 'Film and Video Production|Lit,Gov,CRK/Art/His', 'Theatre and Film Studies|Lit,Gov,CRK/His', 'Theatre Arts|Lit,Gov,CRK/His', 'Performing Arts|Lit,Gov,CRK/His/Mus', 'Dance|Lit,Gov,CRK/Mus/Phe', 'Music|Mus,Lit,Gov/CRK/Art', 'Music Technology|Mus,Math/Phy,Lit/Gov', 'Fine and Applied Arts|Art,Lit,Gov/CRK/Geo', 'Fine Art|Art,Lit,Gov/CRK/Geo', 'Graphic Design|Art,Lit,Gov/Math/CRK', 'Fashion Design|Art,Hec/Lit,Gov/Eco/CRK', 'Textile Design|Art,Lit,Hec/Gov', 'Ceramics|Art,Lit,Gov/CRK', 'Painting and Sculpture|Art,Lit,Gov/CRK', 'Photography|Art,Lit,Gov/CRK', 'Animation and Visual Effects|Art,Math/Cmp,Lit/Gov/Phy', 'Creative Writing|Lit,Gov,CRK/His', 'Digital Media|Lit,Gov,Eco/Cmp/CRK', 'Communication Arts|Lit,Gov,Eco/CRK', 'Cinematography|Art,Lit,Gov/CRK/Phy', 'Industrial Design|Art,Math,Phy/Chem', 'Media and Communication Studies|Lit,Gov,Eco/CRK', 'Corporate Communication|Lit,Gov,Eco/CRK/Com', 'Scriptwriting|Lit,Gov,CRK/His', 'Sound Engineering|Mus,Phy,Math/Lit', 'Game Art and Design|Art,Math/Cmp,Lit/Phy', 'Interior and Spatial Design|Art,Math,Phy/Chem', 'Jewellery and Metal Design|Art,Lit,Gov/CRK', 'Culture and Creative Industries|Lit,Gov,CRK/Art/His', 'Entertainment Management|Lit,Eco,Gov/Com/CRK']],
+    ['hosp', 'Hospitality and Vocational', '🍽️', 'Eco,Com,Acc/Gov/Hec', "These are practical courses offered by universities, polytechnics and colleges. Some use different entry routes (ND, HND), so confirm with the school.", [
+      'Hospitality Management|Eco,Com,Acc/Gov/Hec', 'Tourism Management|Eco,Geo/Com,Gov/Acc', 'Hotel and Catering Management|Eco,Com,Acc/Hec', 'Culinary Arts|Hec,Bio/Chem,Eco/Com/Agr', 'Catering and Food Service|Hec,Bio,Eco/Com/Chem', 'Food Technology|Chem,Bio,Phy/Agr/Math', 'Home Economics|Hec,Bio,Chem/Agr/Eco', 'Fashion and Textile Design|Art,Hec,Lit/Eco', 'Cosmetology and Beauty Technology|Chem,Bio,Hec/Art', 'Event Management|Eco,Gov,Lit/Com/Acc', 'Leisure and Recreation Management|Eco,Gov,Phe/Geo/Com', 'Cruise and Airline Services|Eco,Gov,Geo/Lit/Com', 'Travel and Tourism|Geo,Eco,Gov/Lit/Com', 'Wine and Beverage Management|Eco,Com,Chem/Hec/Acc', 'Bakery and Pastry Arts|Hec,Chem/Bio,Eco/Com', 'Nutrition and Food Science|Chem,Bio,Phy/Agr', 'Fashion Merchandising|Art,Eco,Com/Lit/Hec', 'Consumer Science|Hec,Eco,Chem/Bio/Com', 'Child Development|Hec,Bio,Eco/Lit/CRK', 'Interior Decoration|Art,Hec/Lit,Eco/Gov', 'Tailoring and Garment Making|Art,Hec,Eco/Lit']],
+    ['defence', 'Aviation, Maritime and Defence', '✈️', 'Math,Phy,Chem', "Defence and aviation courses often use special screening (medical, physical, aptitude) and may have separate admission rules from the normal UTME process.", [
+      'Aeronautical Science|Math,Phy,Chem', 'Aviation Management|Eco,Math,Gov/Geo/Com/Phy', 'Air Transport Management|Eco,Math,Geo/Gov/Com', 'Aircraft Maintenance Engineering|Math,Phy,Chem', 'Aerospace Engineering|Math,Phy,Chem', 'Airline and Airport Management|Eco,Math,Geo/Gov/Com', 'Air Traffic Management|Math,Phy,Geo/Chem/Eco', 'Aviation Safety|Math,Phy,Chem/Geo', 'Maritime Transport|Eco,Math,Geo/Gov/Com', 'Nautical Science|Math,Phy,Chem/Geo', 'Marine Engineering|Math,Phy,Chem', 'Naval Architecture and Shipbuilding|Math,Phy,Chem', 'Port and Shipping Management|Eco,Math,Geo/Com/Gov', 'Ocean Engineering|Math,Phy,Chem', 'Military Science|Math,Phy,Chem/Bio/Eco/Geo/Gov', 'Security Studies|Gov,Eco,Lit/His/CRK', 'Fire and Safety Engineering|Math,Phy,Chem', 'Police and Security Studies|Gov,Eco,Lit/His/CRK', 'Defence and Strategic Studies|Gov,Eco,His/Lit/Geo', 'Cybersecurity and Defence|Math,Phy,Chem/Bio/Eco/Geo', 'Logistics and Shipping|Math,Eco,Geo/Com/Gov', 'Customs and Excise Management|Eco,Gov,Math/Com/Acc', 'Immigration Studies|Gov,Eco,Lit/Geo/His', 'Pilot Training (Commercial Aviation)|Math,Phy,Chem/Geo/Eco', 'Space Science|Math,Phy,Chem', 'Intelligence Studies|Gov,Eco,Lit/His/Geo']],
+    ['sport', 'Sports and Human Kinetics', '⚽', 'Phe,Bio,Chem/Phy/Eco', "For sports courses, a Physical and Health Education pass and fitness tests are useful in many schools.", [
+      'Human Kinetics|Phe,Bio,Chem/Phy/Eco', 'Sports Science|Bio,Chem,Phy/Phe', 'Exercise Physiology|Bio,Chem,Phy/Phe', 'Kinesiology|Bio,Chem,Phy/Phe', 'Physical and Health Education|Phe,Bio,Chem/Phy/Eco', 'Recreation and Leisure Studies|Phe,Eco,Bio/Gov/Geo', 'Sports Management|Eco,Phe/Gov,Math/Com/Acc', 'Sports Coaching|Phe,Bio,Eco/Chem/Phy', 'Sports Medicine|Bio,Chem,Phy', 'Biomechanics|Math,Phy,Bio/Chem', 'Sports Psychology|Eco,Bio,Gov/Phe', 'Fitness and Wellness Studies|Phe,Bio,Chem/Eco', 'Sports Journalism|Lit,Gov,Eco/Phe', 'Athletic Training|Phe,Bio,Chem/Phy', 'Health and Fitness Management|Phe,Bio,Eco/Chem']],
+    ['global', 'Emerging and International Courses', '🌍', COMP, "Modern and international courses are offered by a growing number of universities. The UTME subjects below follow the nearest standard course, so confirm with the school you want.", [
+      'Robotics and Mechatronics|Math,Phy,Chem', 'Renewable Energy Studies|Math,Phy,Chem/Geo', 'Climate and Sustainability Science|Chem,Bio,Phy/Geo/Math', 'Space and Planetary Science|Math,Phy,Chem', 'Genomics and Bioinformatics|Bio,Chem,Math/Phy', 'Nanotechnology|Math,Phy,Chem', 'Cognitive Science|Bio,Eco,Math/Gov/Phy', 'Neuroscience and Behaviour|Bio,Chem,Phy', 'Marine Science|Bio,Chem,Phy/Geo/Math', 'Sustainable Energy Engineering|Math,Phy,Chem', 'Smart Systems Engineering|Math,Phy,Chem', 'Digital Transformation|Math,Eco,Phy/Com/Acc', 'Fintech and Digital Finance|Math,Eco,Phy/Acc/Com', 'Supply Chain Analytics|Math,Eco,Phy/Geo/Com', 'Environmental Data Science|Math,Phy,Chem/Geo/Bio', 'Health Data Science|Math,Bio,Chem/Phy', 'Digital Humanities|Lit,Gov,CRK/His/Eco', 'Philosophy and Ethics of Technology|Lit,Gov,CRK/His/Eco', 'Peace, Security and Development|Gov,Eco,Lit/His/CRK', 'Global Health|Bio,Chem,Phy', 'Urban Analytics|Math,Geo,Eco/Phy', 'Geospatial Intelligence|Math,Phy,Geo/Chem', 'Biomedical Data Science|Math,Bio,Chem/Phy', 'Maritime Law and Policy|Lit,Gov,CRK/His/Eco', 'Aquaculture Biotechnology|Bio,Chem,Agr/Phy', 'Food Security and Nutrition|Chem,Bio,Agr/Phy', 'Circular Economy and Waste Management|Chem,Bio,Phy/Geo/Math', 'Smart Agriculture (AgriTech)|Agr,Chem,Bio/Phy/Math', 'Creative Technology|Math,Phy,Chem/Bio/Eco/Geo', 'Digital Entrepreneurship|Eco,Math,Com/Acc/Gov']]
+  ];
+
+  var COURSES = [];
+  CATS.forEach(function (c) {
+    c[5].forEach(function (s) {
+      var p = String(s).split('|'), name = p[0], combo = p[1] || c[3];
+      COURSES.push({ n: name, cat: c[0], cl: c[1], ce: c[2], combo: combo, note: c[4], h: (name + ' ' + c[1] + ' ' + combo.replace(/[\/,]/g, ' ').split(' ').map(function (k) { return SUBJ[k] || k; }).join(' ')).toLowerCase() });
+    });
+  });
+  var SYN = { cs: 'computer science', 'comp sci': 'computer science', mbbs: 'medicine and surgery', medicine: 'medicine and surgery', doctor: 'medicine and surgery', 'mass comm': 'mass communication', 'poli sci': 'political science', 'business admin': 'business administration', 'bus admin': 'business administration', 'est mgt': 'estate management', 'ict': 'information technology', 'it': 'information technology', 'mechatronics': 'mechatronics', lawyer: 'law', 'accountancy': 'accounting', 'accounts': 'accounting', 'banking': 'banking and finance', 'mlt': 'medical laboratory science', 'mls': 'medical laboratory science', 'pharm': 'pharmacy', 'nurse': 'nursing' };
+
+  var st = { q: '', cat: 'all', open: -1, show: 40 };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function comboChips(combo) {
+    var h = '<span class="cx-chip cx-fix">Use of English</span>';
+    combo.split(',').forEach(function (g) {
+      var o = g.split('/');
+      h += o.length === 1 ? '<span class="cx-chip">' + esc(SUBJ[o[0]] || o[0]) + '</span>' : '<span class="cx-chip cx-or">' + o.map(function (k) { return esc(SUBJ[k] || k); }).join(' <i>or</i> ') + '</span>';
+    });
+    return h;
+  }
+  function comboText(combo) { return 'Use of English, ' + combo.split(',').map(function (g) { return g.split('/').map(function (k) { return SUBJ[k] || k; }).join(' or '); }).join(', '); }
+  function search() {
+    var q = st.q.trim().toLowerCase(); if (SYN[q]) q = SYN[q];
+    var toks = q ? q.split(/\s+/).filter(Boolean) : [], out = [];
+    COURSES.forEach(function (c, i) {
+      if (st.cat !== 'all' && c.cat !== st.cat) return;
+      var sc = 0, nm = c.n.toLowerCase();
+      if (!toks.length) sc = 1; else {
+        var ok = toks.every(function (t) { return c.h.indexOf(t) !== -1; }); if (!ok) return;
+        sc = nm.indexOf(q) === 0 ? 4 : nm.indexOf(q) !== -1 ? 3 : toks.every(function (t) { return nm.indexOf(t) !== -1; }) ? 2 : 1;
+      }
+      out.push({ i: i, sc: sc });
+    });
+    if (toks.length) out.sort(function (a, b) { return b.sc - a.sc || a.i - b.i; });
+    return out.map(function (x) { return x.i; });
+  }
+  function waLink(msg) { return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg); }
+  function aiPrompt(c) {
+    return c ? 'I want to study ' + c.n + ' in a Nigerian university. Tell me: 1) the JAMB/UTME subject combination, 2) the O\'Level subjects needed, 3) universities that offer it, 4) a good UTME score to aim for, 5) career options after graduation. Keep it clear and short.' : 'I need help choosing a university course and the right JAMB subject combination. Please ask me about my strengths and interests, then suggest courses with their subject combinations.';
+  }
+  function goAi(text) {
+    try {
+      if (!state.authUser) { try { showToast('Please log in to chat with Enzo AI.', ''); state.showLogin = true; render(); } catch (e) {} return; }
+      setView('ai-assistant'); try { syncUrlForView('ai-assistant'); } catch (e) {} render();
+      setTimeout(function () { try { sendAiMessage(text); } catch (e) {} }, 700);
+    } catch (e) { try { showToast('Could not open Enzo AI. Please try again.', ''); } catch (x) {} }
+  }
+  function goAdmin(c) {
+    var q = st.q.trim(), msg = c ? 'Hello, I want to study ' + c.n + '. Please advise me on the JAMB subject combination and requirements.' : (q ? 'Hello, I could not find "' + q + '" in the MyUTME courses list. Please advise me on the JAMB subject combination.' : 'Hello, I need free educational consulting on choosing a course and JAMB subject combination.');
+    window.open(waLink(msg), '_blank');
+  }
+  function goHome() { try { setView('home'); syncUrlForView('home'); render(); } catch (e) { location.href = '/'; } }
+
+  function listHtml() {
+    var res = search(), n = res.length, h = '';
+    h += '<p class="cx-count">' + n + ' course' + (n === 1 ? '' : 's') + (st.q ? ' found' : '') + '</p>';
+    res.slice(0, st.show).forEach(function (i) {
+      var c = COURSES[i], on = st.open === i;
+      h += '<div class="cx-card' + (on ? ' on' : '') + '" data-i="' + i + '"><div class="cx-top"><b>' + esc(c.n) + '</b><span class="cx-cat">' + c.ce + ' ' + esc(c.cl) + '</span></div><div class="cx-chips">' + comboChips(c.combo) + '</div>';
+      if (on) h += '<div class="cx-more"><p><b>Your UTME subjects:</b> ' + esc(comboText(c.combo)) + '.</p><p>' + esc(c.note) + '</p><p class="cx-warn">Requirements can differ by university. Always confirm in the JAMB brochure or the school\'s admission page.</p><div class="cx-acts"><button data-cx="ai" data-i="' + i + '">✨ Ask Enzo AI</button><button data-cx="admin" data-i="' + i + '" class="wa">💬 Ask Admin (free)</button></div></div>';
+      h += '</div>';
+    });
+    if (n > st.show) h += '<button class="cx-more-btn" data-cx="more">Show more (' + (n - st.show) + ' left)</button>';
+    if (!n) h += '<div class="cx-empty"><b>No match for "' + esc(st.q) + '"</b><p>Try a shorter word, or ask for help. Our free consultant can advise on any course.</p><div class="cx-acts"><button data-cx="ai" data-i="-1">✨ Ask Enzo AI</button><button data-cx="admin" data-i="-1" class="wa">💬 Ask Admin (free)</button></div></div>';
+    return h;
+  }
+  function shell() {
+    var h = '<div class="cx-wrap"><div class="cx-hero"><button class="cx-home" data-cx="home" aria-label="Home">← Home</button><h1>Subject Combination</h1><p>Find the JAMB subjects you need for your course. ' + COURSES.length + '+ courses across ' + CATS.length + ' categories.</p>' +
+      '<div class="cx-search"><span>🔎</span><input id="cx-q" type="search" placeholder="Search a course, e.g. Law, Nursing, Physics" value="' + esc(st.q) + '" autocomplete="off" enterkeyhint="search"></div></div>' +
+      '<div class="cx-chipsbar" id="cx-cats"><button class="' + (st.cat === 'all' ? 'on' : '') + '" data-cx="cat" data-c="all">All</button>' + CATS.map(function (c) { return '<button class="' + (st.cat === c[0] ? 'on' : '') + '" data-cx="cat" data-c="' + c[0] + '">' + c[2] + ' ' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="cx-help"><div><b>Not sure what to choose?</b><span>Ask Enzo AI or our free consultant (' + WA_SHOW + ').</span></div><div class="cx-acts"><button data-cx="ai" data-i="-1">✨ Ask AI</button><button data-cx="admin" data-i="-1" class="wa">💬 Ask Admin</button></div></div>' +
+      '<div id="cx-list">' + listHtml() + '</div></div>';
+    return h;
+  }
+  function css() {
+    if (document.getElementById('cx-css')) return;
+    var s = document.createElement('style'); s.id = 'cx-css';
+    s.textContent = '.cx-wrap{padding:0 14px 28px;font-family:system-ui,-apple-system,sans-serif;color:#10241A}.cx-hero{background:linear-gradient(135deg,#0B6B45,#0F8556);color:#fff;border-radius:0 0 24px 24px;margin:0 -14px 12px;padding:12px 16px 18px}.cx-hero h1{margin:6px 0 4px;font-size:22px;font-weight:800;letter-spacing:-.02em}.cx-hero p{margin:0 0 12px;font-size:13px;opacity:.92}.cx-home{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:6px 12px;font:700 12.5px system-ui;cursor:pointer}.cx-search{display:flex;align-items:center;gap:8px;background:#fff;border-radius:16px;padding:0 12px;height:48px}.cx-search input{flex:1;border:0;outline:0;background:transparent;font:16px system-ui;color:#10241A;min-width:0}.cx-chipsbar{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.cx-chipsbar::-webkit-scrollbar{display:none}.cx-chipsbar button{flex:none;border:1.5px solid #D4DCD3;background:#fff;color:#10241A;border-radius:999px;padding:8px 13px;font:700 12.5px system-ui;white-space:nowrap;cursor:pointer}.cx-chipsbar button.on{background:#0B6B45;border-color:#0B6B45;color:#fff}.cx-help{display:flex;flex-direction:column;gap:10px;background:#FFF8E1;border:1.5px solid #F5DD8E;border-radius:16px;padding:12px 14px;margin:0 0 12px}.cx-help b{display:block;font-size:14px}.cx-help span{font-size:12.5px;color:#5C5330}.cx-acts{display:flex;gap:8px;flex-wrap:wrap}.cx-acts button{flex:1;min-width:130px;height:40px;border:0;border-radius:20px;background:#0B6B45;color:#fff;font:800 13px system-ui;cursor:pointer}.cx-acts button.wa{background:#128C4A}.cx-count{margin:2px 2px 8px;font-size:12.5px;color:#667781;font-weight:600}.cx-card{background:#fff;border:1.5px solid #E3E9E2;border-radius:16px;padding:12px 13px;margin:0 0 9px;cursor:pointer;box-shadow:0 1px 3px rgba(11,60,40,.05)}.cx-card.on{border-color:#0B6B45;box-shadow:0 4px 14px rgba(11,107,69,.14)}.cx-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.cx-top b{font-size:15px;line-height:1.25}.cx-cat{flex:none;font-size:10.5px;background:#EAF4EE;color:#0B6B45;border-radius:999px;padding:3px 8px;font-weight:700;max-width:46%;text-align:right}.cx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.cx-chip{font-size:12px;font-weight:700;background:#EAF4EE;color:#0B6B45;border-radius:999px;padding:4px 10px}.cx-chip.cx-fix{background:#0B6B45;color:#fff}.cx-chip.cx-or{background:#FFF3CF;color:#7A5A00}.cx-chip i{font-style:normal;opacity:.7;font-weight:600}.cx-more{margin-top:11px;border-top:1px dashed #D4DCD3;padding-top:10px}.cx-more p{margin:0 0 8px;font-size:13px;line-height:1.45}.cx-warn{color:#8A5A00;background:#FFF8E1;border-radius:10px;padding:8px 10px}.cx-more-btn{display:block;width:100%;height:44px;border:1.5px solid #0B6B45;background:#fff;color:#0B6B45;border-radius:22px;font:800 14px system-ui;margin:6px 0;cursor:pointer}.cx-empty{text-align:center;padding:22px 10px;background:#fff;border:1.5px dashed #D4DCD3;border-radius:16px}.cx-empty p{font-size:13px;color:#667781;margin:6px 0 12px}#cx-home-card{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:13px 14px;border-radius:18px;background:linear-gradient(135deg,#7A4B00,#B77A0B);color:#fff;box-shadow:0 6px 16px rgba(122,75,0,.25);cursor:pointer;font-family:system-ui,-apple-system,sans-serif}#cx-home-card .ic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:22px;flex:none}#cx-home-card .tx{flex:1;min-width:0}#cx-home-card b{display:block;font-size:15.5px;line-height:1.2}#cx-home-card span{display:block;font-size:12.5px;opacity:.92;margin-top:2px}#cx-home-card button{flex:none;height:36px;padding:0 15px;border:0;border-radius:18px;background:#fff;color:#7A4B00;font:800 13.5px system-ui;cursor:pointer}';
+    document.head.appendChild(s);
+  }
+  function bind(root) {
+    if (root.dataset.cx) return; root.dataset.cx = '1';
+    root.addEventListener('input', function (e) { if (e.target.id !== 'cx-q') return; st.q = e.target.value; st.open = -1; st.show = 40; var l = root.querySelector('#cx-list'); if (l) l.innerHTML = listHtml(); });
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cx]');
+      if (b) {
+        var a = b.dataset.cx, i = Number(b.dataset.i);
+        if (a === 'home') { goHome(); return; }
+        if (a === 'ai') { goAi(aiPrompt(i >= 0 ? COURSES[i] : null)); return; }
+        if (a === 'admin') { goAdmin(i >= 0 ? COURSES[i] : null); return; }
+        if (a === 'more') { st.show += 40; root.querySelector('#cx-list').innerHTML = listHtml(); return; }
+        if (a === 'cat') { st.cat = b.dataset.c; st.open = -1; st.show = 40; root.querySelectorAll('#cx-cats button').forEach(function (x) { x.classList.toggle('on', x.dataset.c === st.cat); }); root.querySelector('#cx-list').innerHTML = listHtml(); return; }
+      }
+      var cd = e.target.closest('.cx-card'); if (cd && !e.target.closest('button')) { var k = Number(cd.dataset.i); st.open = st.open === k ? -1 : k; root.querySelector('#cx-list').innerHTML = listHtml(); }
+    });
+  }
+  function mount() {
+    try {
+      css();
+      var r = document.getElementById('cx-root'); if (r) bind(r);
+      placeCard();
+    } catch (e) {}
+  }
+  function placeCard() {
+    var old = document.getElementById('cx-home-card');
+    if (typeof state === 'undefined' || state.view !== 'home' || document.getElementById('mu-lp') || !document.querySelector('.home-reference-layout')) { if (old && state.view !== 'home') old.remove(); return; }
+    if (old && old.isConnected) return;
+    var c = document.createElement('div'); c.id = 'cx-home-card';
+    c.innerHTML = '<div class="ic">🎓</div><div class="tx"><b>Subject Combination</b><span>Find the JAMB subjects for any course. Search ' + COURSES.length + '+ courses.</span></div><button type="button">Explore</button>';
+    c.addEventListener('click', function (e) { e.stopPropagation(); openCourses(); });
+    var chip = document.querySelector('.home-reference-layout .mwt-chip'), lay = document.querySelector('.home-reference-layout');
+    if (chip && chip.parentNode) chip.parentNode.insertBefore(c, chip.nextSibling); else lay.insertBefore(c, lay.children[1] || null);
+  }
+  function openCourses() { try { st.open = -1; setView('courses'); try { syncUrlForView('courses'); } catch (e) {} render(); window.scrollTo(0, 0); } catch (e) { location.href = '/subject-combination'; } }
+  window.openMyUTMECourses = openCourses;
+
+  /* ---- hook into the app ---- */
+  try { NAV_PATH_MAP.courses = '/subject-combination'; PATH_TO_NAV_VIEW['/subject-combination'] = 'courses'; PATH_TO_NAV_VIEW['/courses'] = 'courses'; } catch (e) {}
+  try { HOST_VIEWS.subjects = 'courses'; HOST_VIEWS.courses = 'courses'; HOST_VIEWS.combination = 'courses'; } catch (e) {}
+  try { PAGE_TITLES.courses = 'Subject Combination'; } catch (e) {}
+  try { var _rv = renderView; renderView = function () { if (state.view === 'courses') return '<div id="cx-root">' + shell() + '</div>'; return _rv.apply(this, arguments); }; } catch (e) {}
+  try { var _sl = shouldShowLanding; shouldShowLanding = function () { if (state.view === 'courses') return false; return _sl.apply(this, arguments); }; } catch (e) {}
+
+  /* ---- direct links: /subject-combination, /courses, subjects.<domain> ---- */
+  var ip = window.__muInitPath || location.pathname, host = String(location.hostname).toLowerCase().split('.')[0];
+  var want = /^\/(subject-combination|courses)\/?$/i.test(ip) || ((host === 'subjects' || host === 'courses' || host === 'combination') && (ip === '/' || ip === ''));
+  function assert() { try { if (want && state.view !== 'courses' && !assert.done) { state.view = 'courses'; if (/^\/(subject-combination|courses)/i.test(ip) && location.pathname !== '/subject-combination') history.replaceState({ myutmeView: 'courses' }, '', '/subject-combination'); render(); } } catch (e) {} }
+  if (want) { [0, 700, 1600, 3200].forEach(function (t) { setTimeout(assert, t); }); document.addEventListener('click', function () { assert.done = true; }, true); }
+
+  /* ---- /community opens the Community screen ---- */
+  if (/^\/community\/?$/i.test(ip)) {
+    try { sessionStorage.setItem('mu_cm_open', '1'); } catch (e) {}
+    var n = 0, w = setInterval(function () { n++; if (typeof state !== 'undefined' && state.authUser && typeof window.openMyUTMECommunity === 'function') { clearInterval(w); window.openMyUTMECommunity(); } else if (n > 60) clearInterval(w); }, 250);
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#mu-cm [data-close]')) { try { if (/^\/community/i.test(location.pathname)) history.replaceState({}, '', '/'); } catch (x) {} } }, true);
+  }
+
+  var raf = 0; new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; mount(); }); }).observe(document.body, { childList: true, subtree: true });
+  setInterval(mount, 2500); mount();
 })();
 
 </script>
