@@ -17049,6 +17049,7 @@ async function startLiteratureCbt() {
 //   WAEC -> questions-waec-<subject>.json   (e.g. questions-waec-eng.json)
 // Add a subject id to WAEC_SUBJECTS once its questions-waec-<id>.json is uploaded.
 var WAEC_SUBJECTS = ['eng'];
+var NECO_SUBJECTS = [];   // add a subject id once questions-neco-<id>.json is uploaded; the counts then pick it up automatically
 var WAEC_FIRST_YEAR = 2015;
 function examBody() { return state.examBody === 'waec' ? 'waec' : 'jamb'; }
 function examBodyLabel() { return examBody() === 'waec' ? 'WAEC' : 'JAMB'; }
@@ -19154,8 +19155,13 @@ const FAQ_QA = [
     { q: 'Is MyUTME free to use?', a: 'You can create a free account and explore the app right away. Some features require account activation to unlock full access. MyUTME does not use wallet funding — you simply pay to activate, either manually or straight to our dedicated account, as explained below.' },
     { q: 'How do I activate my account?', a: 'Go to the Activate menu and get a license key by paying either manually (chat with our team on WhatsApp to pay and get activated) or via Paystack, which can pay straight into our dedicated account by card, bank transfer or USSD. Once payment is confirmed, enter your activation key to unlock full access to practice questions, mock exams and more.' },
     { q: 'Can I use the app without internet?', a: 'Yes. MyUTME works completely offline, including the mock exams. Load your questions once, then practise anytime and anywhere, even with no data.' },
-    { q: 'How accurate are the practice questions?', a: 'Our question bank is built from real past JAMB questions and carefully reviewed CBT-style questions, kept as close as possible to what you\u2019ll actually face on exam day.' },
-    { q: 'What subjects are covered?', a: 'All core JAMB subjects are covered. You can practice any subject individually, by topic, or combine them into a full mock exam just like the real UTME.' },
+    { q: 'How accurate are the practice questions?', a: 'Our question bank is built from real past JAMB and WAEC questions and carefully reviewed CBT-style questions, kept as close as possible to what you\u2019ll actually face on exam day.' },
+    { q: 'Which exams and subjects are covered?', get a() {
+        var K = MW_COUNTS, wn = K ? Object.keys(K.waecBySubject || {}).length : 0, nn = K ? Object.keys(K.necoBySubject || {}).length : 0;
+        return 'JAMB: all core UTME subjects, which you can practise individually, by topic, or combine into a full mock exam just like the real UTME. ' +
+            (K && K.waec > 0 ? 'WAEC: ' + fmtNum(K.waec) + ' past questions' + (wn ? ' across ' + wn + ' subject' + (wn === 1 ? '' : 's') : '') + ' so far, with more subjects being added. ' : 'WAEC: past questions are available and more subjects are being added. ') +
+            (K && K.neco > 0 ? 'NECO: ' + fmtNum(K.neco) + ' past questions.' : 'NECO: coming soon.');
+    } },
     { q: 'How does the AI work?', a: 'The AI answers questions in plain language, explains concepts you\u2019re stuck on, and can walk you through why an answer is correct — available any time from the AI tab.' },
     { q: 'I forgot my password — what do I do?', a: 'Tap "Log in", then "Forgot password?" and enter your email. We\u2019ll send you a secure link to set a new password.' },
     { q: 'Is my information safe?', a: 'Yes. We only collect what\u2019s needed to run your account and never sell your data. See our full Privacy Policy for details.' },
@@ -19245,6 +19251,12 @@ function renderFaqPage() {
         '<h2 class="faq-section-title">Explore the features</h2>' +
         '<p class="faq-section-sub">A closer look at what you get with MyUTME.</p>' +
         featuresHtml +
+        '</div>' +
+
+        '<div class="faq-section">' +
+        '<h2 class="faq-section-title">What\u2019s inside</h2>' +
+        '<p class="faq-section-sub">Every exam and mode, with the real number of questions in the app right now.</p>' +
+        (function () { examCountsEnsure(); return examModeRows().map(function (x) { return '<div class="faq-feature"><div class="faq-feature-body"><div class="faq-feature-icon">' + svg(x[0], 19) + '</div><h3>' + esc(x[1]) + '</h3><p>' + esc(x[2]) + '</p><p style="font-weight:800;color:#0B8A55;margin-top:6px">' + esc(x[3]) + '</p></div></div>'; }).join(''); })() +
         '</div>' +
 
         '<div class="faq-section">' +
@@ -19486,7 +19498,7 @@ function renderApp() {
               '</span></div>' +
               '<div class="topbar-right">' +
 
-              (isLoggedIn ? '<button class=\"icon-btn\" data-action=\"open-community\" aria-label=\"Community\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2\"/><circle cx=\"10\" cy=\"7\" r=\"4\"/><path d=\"M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8\"/></svg></button>' : '') +
+              (isLoggedIn ? '<button class=\"icon-btn labeled\" data-action=\"open-community\" aria-label=\"Community\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2\"/><circle cx=\"10\" cy=\"7\" r=\"4\"/><path d=\"M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8\"/></svg><span>Community</span></button>' : '') +
               '<button class="icon-btn" data-action="set-view" data-view="notifications" aria-label="Notifications" style="position:relative">' +
               svg('bell', 17).replace('stroke="currentColor"', 'stroke="white"') +
               (unread > 0 ? '<span style="position:absolute;top:-4px;right:-4px;background:#e2543a;color:#fff;border-radius:999px;font-size:9px;font-weight:700;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--topbar-bg)">' + badgeLabel + '</span>' : '') +
@@ -19494,7 +19506,7 @@ function renderApp() {
             : '<div class="topbar-left">' + leftContent + '</div>' +
               '<div class="topbar-center"></div>' +
               '<div class="topbar-right">' +
-              ((isLoggedIn && state.view === 'mysubjects') ? '<button class=\"icon-btn\" data-action=\"open-community\" aria-label=\"Community\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2\"/><circle cx=\"10\" cy=\"7\" r=\"4\"/><path d=\"M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8\"/></svg></button>' : '') +
+              ((isLoggedIn && state.view === 'mysubjects') ? '<button class=\"icon-btn labeled\" data-action=\"open-community\" aria-label=\"Community\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2\"/><circle cx=\"10\" cy=\"7\" r=\"4\"/><path d=\"M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8\"/></svg><span>Community</span></button>' : '') +
               '<button class="icon-btn topbar-refresh-btn" data-action="app-refresh" aria-label="Refresh">' + svg('refresh', 16) + '</button>' +
               rightContent + '</div>'
         ) +
@@ -21840,7 +21852,7 @@ function renderPrivacyPolicy() {
     return (
         '<button class="back-link" data-action="set-view" data-view="profile">' + svg("chevleft", 14) + ' Back</button>' +
         '<h2 class="title" style="font-size:14px">Privacy Policy</h2>' +
-        '<p class="sub" style="font-size:11px">Last updated: August 2026</p>' +
+        '<p class="sub" style="font-size:11px">Last updated: December 2026</p>' +
         '<div class="card" style="font-size:12px;line-height:1.6">' +
         '<p style="margin-bottom:10px"><b>What we collect:</b> your username, email address, and exam performance data (scores, answers, weak questions) when you create an account and use the app.</p>' +
         '<p style="margin-bottom:10px"><b>Payments:</b> card and payment details are handled entirely by Paystack. We never see or store your card number - we only receive a payment reference and status.</p>' +
@@ -21856,7 +21868,7 @@ function renderTermsOfService() {
     return (
         '<button class="back-link" data-action="set-view" data-view="profile">' + svg("chevleft", 14) + ' Back</button>' +
         '<h2 class="title" style="font-size:14px">Terms of Service</h2>' +
-        '<p class="sub" style="font-size:11px">Last updated: August 2026</p>' +
+        '<p class="sub" style="font-size:11px">Last updated: December 2026</p>' +
         '<div class="card" style="font-size:12px;line-height:1.6">' +
         '<p style="margin-bottom:10px"><b>Acceptance:</b> by using MyUTME, you agree to these terms. If you don\'t agree, please stop using the app.</p>' +
         '<p style="margin-bottom:10px"><b>Account:</b> you are responsible for your login credentials. Your account is for personal use only.</p>' +
@@ -23571,6 +23583,7 @@ function renderProfileCore() {
     
     if (state.authUser) {
         if (state.tgLoaded === undefined && !state.tgLoading) { try { loadTelegramStatus(); } catch (e) {} }
+        menuItems.push({ key: 'open-community', icon: 'users', color: '#0B8A55', title: 'Community', sub: 'Chat with friends and your department group' });
         menuItems.push({ key: 'telegram-link', icon: 'telegram', color: '#229ED9', title: 'Telegram alerts',
             sub: state.tgLinked ? 'Connected. Tap to reconnect' : 'Get MyUTME notifications in Telegram', badge: state.tgLinked ? 'ON' : '' });
     }
@@ -31911,7 +31924,7 @@ document.addEventListener('input', function(e) {
 // ============================================================
 //  LANDING PAGE, PUBLIC /privacy + /terms, INSTALL STATE, 24h REFRESH
 // ============================================================
-var LP_LEGAL = {"privacy": {"t": "Privacy Policy", "s": [["Introduction", "This Privacy Policy explains how MyUTME (\"we\", \"us\", \"our\") collects, uses, and protects information when you use our mobile application and website (the \"Service\"). By using the Service, you agree to the practices described here."], ["Information we collect", "we collect your username, email address, and exam performance data (scores, answers submitted, and weak subject areas) when you create an account and use the app. We may also collect basic technical data such as device type and app usage statistics to help us maintain and improve the Service."], ["Analytics", "we may use standard analytics tools (such as Google Analytics or Firebase) to understand how the app is used, in order to improve performance and features. These tools may collect anonymized usage data such as screens viewed and session length."], ["Payments", "card and payment details are handled entirely by Paystack, a licensed third-party payment processor. We never see or store your card number - we only receive a payment reference and status."], ["How we use your data", "to create and run your account, track your exam progress, display you on leaderboards (using your username only), send notifications about your activation status, and improve the Service through aggregated, anonymized insights."], ["Sharing", "we do not sell or rent your personal data to third parties. We only share data with service providers who help us run the Service, currently limited to Paystack (payment processing), Supabase (database hosting), and analytics providers as described above. These providers are only permitted to use your data to provide services to us."], ["Data retention", "we retain your account and performance data for as long as your account remains active. If you delete your account, we will delete or anonymize your personal data within a reasonable period, except where we are required to retain certain records by law (e.g. payment records)."], ["Account deletion", "you can request full deletion of your account and associated data at any time from your Profile page, or by contacting us via the Support Chat in the app or on WhatsApp. We will process deletion requests within a reasonable timeframe."], ["Children's privacy", "MyUTME is an educational exam-preparation app intended for students preparing for UTME, which may include users under 18. We do not knowingly collect more personal information than necessary from any user, and we encourage parents/guardians to supervise use of the app by younger students. We do not knowingly permit account creation by children under 13 without appropriate parental involvement. If you believe a child has provided us with personal data inappropriately, please contact us so we can remove it."], ["Data security", "we take reasonable technical and organizational measures to protect your data against unauthorized access, alteration, or loss. However, no method of transmission or storage is 100% secure, and we cannot guarantee absolute security."], ["Your rights", "depending on your location, you may have rights to access, correct, export, or delete your personal data. You can exercise these rights at any time from your Profile page, or by contacting support."], ["Device storage and updates", "To let you practise offline, the app stores questions, materials and your progress on your own device. The app also refreshes itself every 24 hours when you are online so you always have the latest fixes and content. A refresh does not delete your saved questions or progress."], ["Changes to this policy", "we may update this Privacy Policy from time to time. Material changes will be reflected by updating the \"Last updated\" date at the top of this page."], ["Contact", "for privacy questions or data requests, use the Support Chat in the app or reach us on WhatsApp."]]}, "terms": {"t": "Terms of Service", "s": [["Acceptance", "by using MyUTME, you agree to these Terms of Service. If you don't agree, please stop using the app."], ["Account", "you are responsible for keeping your login credentials secure. Your account is for personal use only and may not be shared."], ["Activation", "a valid license key is required for full access to the app. One key is valid for one account only and may not be resold or transferred."], ["Payments", "all payments are processed through Paystack, a licensed third-party payment provider. Payments are final and non-refundable, except where required by applicable law."], ["Content", "all questions and study materials are provided strictly for educational purposes. MyUTME is an independent app and is not affiliated with, endorsed by, or officially connected to JAMB (Joint Admissions and Matriculation Board)."], ["Fair use", "you may not copy, redistribute, scrape, resell, or otherwise reproduce any content from this app without our prior written permission."], ["Acceptable use", "you agree not to misuse the Service, including attempting to disrupt its operation, reverse-engineer the app, or use it for any unlawful purpose."], ["Disclaimer", "MyUTME is provided \"as is\" to help with exam preparation. While we aim for accuracy, we do not guarantee that using the app will result in any specific exam outcome or score, and we are not liable for any results of the actual UTME examination."], ["Limitation of liability", "to the fullest extent permitted by law, MyUTME and its developers shall not be liable for any indirect, incidental, or consequential damages arising from your use of the Service."], ["Changes to the Service and Terms", "we may update, modify, or discontinue features of the app, and may revise these Terms from time to time. Continued use of the app after changes means you accept the updated Terms."], ["Termination", "we reserve the right to suspend or terminate accounts that violate these Terms, including misuse of license keys or attempts to redistribute content."], ["Governing law", "these Terms are governed by the laws of the Federal Republic of Nigeria, without regard to conflict of law principles."], ["Contact", "for any questions about these Terms, use the Support Chat in the app or reach us on WhatsApp."]]}};
+var LP_LEGAL = {"privacy": {"t": "Privacy Policy", "s": [["Introduction", "This Privacy Policy explains how MyUTME (\"we\", \"us\", \"our\") collects, uses, and protects information when you use our mobile application and website (the \"Service\"). By using the Service, you agree to the practices described here."], ["Information we collect", "we collect your username, email address, and exam performance data (scores, answers submitted, and weak subject areas) when you create an account and use the app. We may also collect basic technical data such as device type and app usage statistics to help us maintain and improve the Service. If you use Community, we also collect your department (Science, Art or Commercial), your friend requests and friends list, and the messages and photos you send."], ["Analytics", "we may use standard analytics tools (such as Google Analytics or Firebase) to understand how the app is used, in order to improve performance and features. These tools may collect anonymized usage data such as screens viewed and session length."], ["Payments", "card and payment details are handled entirely by Paystack, a licensed third-party payment processor. We never see or store your card number - we only receive a payment reference and status."], ["How we use your data", "to create and run your account, track your exam progress, display you on leaderboards (using your username only), send notifications about your activation status, and improve the Service through aggregated, anonymized insights."], ["Community (chat, friends and groups)", "Community lets you find other MyUTME students by username, send friend requests, chat one to one, and join groups. Messages and photos are stored so you and the people in the chat can read them. Groups are created only by the admin, and the admin may add students to a group by department (Science, Art or Commercial) so classmates can talk together. A group chat can be locked so that only the admin can post. To show message ticks, we record when you last had the app open and when you have read a chat, so the sender can see whether a message was sent, delivered or read. Please do not share your password, personal phone numbers, home address or exam answers in Community."], ["Reports, moderation and restrictions", "You can report a message or a student in Community. A report stores who reported, who was reported, the reason, any note you add and a short excerpt of the message. Reports are visible only to the admin, who may dismiss them, remove a student from a group, or restrict a student from sending messages for a period of time or permanently. A restriction stores the student, the reason and the end time. Restricted students can still read chats. We keep reports and restrictions for as long as needed to keep Community safe. Please report in good faith."], ["Notifications and alerts", "If you allow notifications, we send alerts for new messages, friend requests and account updates, and we store a device notification token to deliver them. You can turn alerts off in your phone settings. If you link Telegram, we store your Telegram chat ID to send alerts there, and you can disconnect at any time from your Account page."], ["Sharing", "we do not sell or rent your personal data to third parties. We only share data with service providers who help us run the Service, currently limited to Paystack (payment processing), Supabase (database hosting), and analytics providers as described above. These providers are only permitted to use your data to provide services to us. Inside Community, other students can see your username, your department and the messages and photos you send in chats and groups you share with them."], ["Data retention", "we retain your account and performance data for as long as your account remains active. If you delete your account, we will delete or anonymize your personal data within a reasonable period, except where we are required to retain certain records by law (e.g. payment records)."], ["Account deletion", "you can request full deletion of your account and associated data at any time from your Profile page, or by contacting us via the Support Chat in the app or on WhatsApp. We will process deletion requests within a reasonable timeframe."], ["Children's privacy", "MyUTME is an educational exam-preparation app intended for students preparing for UTME, which may include users under 18. We do not knowingly collect more personal information than necessary from any user, and we encourage parents/guardians to supervise use of the app by younger students. We do not knowingly permit account creation by children under 13 without appropriate parental involvement. If you believe a child has provided us with personal data inappropriately, please contact us so we can remove it."], ["Data security", "we take reasonable technical and organizational measures to protect your data against unauthorized access, alteration, or loss. However, no method of transmission or storage is 100% secure, and we cannot guarantee absolute security."], ["Your rights", "depending on your location, you may have rights to access, correct, export, or delete your personal data. You can exercise these rights at any time from your Profile page, or by contacting support."], ["Device storage and updates", "To let you practise offline, the app stores questions, materials and your progress on your own device. The app also refreshes itself every 24 hours when you are online so you always have the latest fixes and content. A refresh does not delete your saved questions or progress. We also remember on your device that you have visited Community and when you last dismissed an update reminder, so you are not asked again straight away."], ["Changes to this policy", "we may update this Privacy Policy from time to time. Material changes will be reflected by updating the \"Last updated\" date at the top of this page."], ["Contact", "for privacy questions or data requests, use the Support Chat in the app or reach us on WhatsApp."]]}, "terms": {"t": "Terms of Service", "s": [["Acceptance", "by using MyUTME, you agree to these Terms of Service. If you don't agree, please stop using the app."], ["Account", "you are responsible for keeping your login credentials secure. Your account is for personal use only and may not be shared."], ["Activation", "a valid license key is required for full access to the app. One key is valid for one account only and may not be resold or transferred."], ["Payments", "all payments are processed through Paystack, a licensed third-party payment provider. Payments are final and non-refundable, except where required by applicable law."], ["Content", "all questions and study materials are provided strictly for educational purposes. MyUTME is an independent app and is not affiliated with, endorsed by, or officially connected to JAMB (Joint Admissions and Matriculation Board)."], ["Fair use", "you may not copy, redistribute, scrape, resell, or otherwise reproduce any content from this app without our prior written permission."], ["Acceptable use", "you agree not to misuse the Service, including attempting to disrupt its operation, reverse-engineer the app, or use it for any unlawful purpose."], ["Disclaimer", "MyUTME is provided \"as is\" to help with exam preparation. While we aim for accuracy, we do not guarantee that using the app will result in any specific exam outcome or score, and we are not liable for any results of the actual UTME examination."], ["Limitation of liability", "to the fullest extent permitted by law, MyUTME and its developers shall not be liable for any indirect, incidental, or consequential damages arising from your use of the Service."], ["Changes to the Service and Terms", "we may update, modify, or discontinue features of the app, and may revise these Terms from time to time. Continued use of the app after changes means you accept the updated Terms."], ["Termination", "we reserve the right to suspend or terminate accounts that violate these Terms, including misuse of license keys or attempts to redistribute content."], ["Governing law", "these Terms are governed by the laws of the Federal Republic of Nigeria, without regard to conflict of law principles."], ["Contact", "for any questions about these Terms, use the Support Chat in the app or reach us on WhatsApp."], ["Community conduct", "Be respectful in Community. Do not bully, threaten, spam, share inappropriate content, or share exam questions or answers to cheat. The admin may remove content, remove you from a group, or restrict you from chatting temporarily or permanently if these rules are broken. Only the admin can create groups."]]}};
 state.legal = (location.pathname === '/privacy') ? 'privacy' : (location.pathname === '/terms') ? 'terms' : null;
 state.lpEntered = false; // a fresh visit in a browser always opens the website page first (never a leftover login/guest screen)
 
@@ -31932,9 +31945,9 @@ function lpInstallBtn() {
     return '<button class="mw-btn mw-gold" data-lp="install">' + svg('download', 18) + 'Install app</button>';
 }
 // Hard-coded public numbers for the landing page (safe, rounded DOWN from the real totals).
-var MW_STATS = { questions: '50,000+' };   // fallback until the real count is read from the question files
+var MW_STATS = { questions: '' };   // filled with the real count read from the question files
 var MW_COUNTS = null;
-var QCOUNT_KEY = 'myutme_qcounts_v1';
+var QCOUNT_KEY = 'myutme_qcounts_v2';
 // Reads the real number of questions straight from the question files
 // (questions-<subject>.json for JAMB, questions-waec-<subject>.json for WAEC).
 // opts.waecOnly: only the WAEC files. opts.fresh: skip the 6-hour saved copy.
@@ -31946,10 +31959,11 @@ async function loadLiveQuestionCounts(opts) {
             if (saved && saved.counts && Date.now() - saved.ts < 6 * 3600 * 1000) return saved.counts;
         } catch (e) {}
     }
-    var c = { cbt: 0, exam: 0, mock: 0, novel: 0, other: 0, topic: 0, waec: 0, waecBySubject: {}, ok: 0 };
+    var c = { cbt: 0, exam: 0, mock: 0, novel: 0, other: 0, topic: 0, waec: 0, waecBySubject: {}, neco: 0, necoBySubject: {}, ok: 0 };
     var jobs = [];
     if (!opts.waecOnly) SUBJECTS.forEach(function (x) { jobs.push({ id: x.id, waec: false, url: 'questions-' + x.id + '.json' }); });
     WAEC_SUBJECTS.forEach(function (id) { jobs.push({ id: id, waec: true, url: 'questions-waec-' + id + '.json' }); });
+    if (!opts.waecOnly) NECO_SUBJECTS.forEach(function (id) { jobs.push({ id: id, neco: true, url: 'questions-neco-' + id + '.json' }); });
     var next = 0;
     async function worker() {
         while (next < jobs.length) {
@@ -31961,6 +31975,7 @@ async function loadLiveQuestionCounts(opts) {
                 var qs = Array.isArray(d) ? d : ((d && d.questions) || []);
                 c.ok++;
                 if (j.waec) { c.waec += qs.length; c.waecBySubject[j.id] = qs.length; continue; }
+                if (j.neco) { c.neco += qs.length; c.necoBySubject[j.id] = qs.length; continue; }
                 qs.forEach(function (q) {
                     var t = (q && q.type) || '';
                     if (t === 'cbt') c.cbt++; else if (t === 'exam') c.exam++; else if (t === 'mock') c.mock++;
@@ -31971,12 +31986,12 @@ async function loadLiveQuestionCounts(opts) {
         }
     }
     await Promise.all([worker(), worker(), worker(), worker()]);
-    c.total = c.cbt + c.exam + c.mock + c.novel + c.other + c.topic + c.waec;
+    c.total = c.cbt + c.exam + c.mock + c.novel + c.other + c.topic + c.waec + c.neco;
     if (!opts.waecOnly && c.ok > 0) { try { localStorage.setItem(QCOUNT_KEY, JSON.stringify({ ts: Date.now(), counts: c })); } catch (e) {} }
     return c;
 }
 // "52,300+" (rounded DOWN to the nearest 100, so the public number is always true); small numbers stay exact.
-function mwFmtCount(n) { n = Number(n) || 0; return n >= 1000 ? fmtNum(Math.floor(n / 100) * 100) + '+' : String(n); }
+function mwFmtCount(n) { return fmtNum(Number(n) || 0); }
 function mwApplyCounts(c) {
     if (!c || !c.total) return false;
     MW_COUNTS = c;
@@ -31996,17 +32011,26 @@ function mwApplyCounts(c) {
 })();
 // Set this to a real, verifiable number (e.g. '1,000+') once it is true. Left empty on purpose.
 var MW_TRUSTED_BY = '';
-function mwModeCards() {
-    var K = MW_COUNTS;
-    var cnt = function (n, fallback) { return (K && n > 0 ? mwFmtCount(n) : fallback) + ' questions'; };
-    var m = [
-        ['monitor', 'JAMB CBT', 'Full timed CBT or one subject at a time, in the real exam format.', cnt(K && K.cbt, '11,000+')],
-        ['clipboard', 'Past Questions', 'Real questions from previous JAMB and WAEC years, marked as you go.', cnt(K && (K.exam + K.waec), '16,000+')],
-        ['target', 'Mock Arena', 'Scheduled live mock exams with a UTME-style score.', cnt(K && K.mock, '10,000+')],
-        ['list', 'Topic Practice', 'Read the notes, then drill one topic until it sticks.', cnt(K && K.topic, '14,000+')],
-        ['book', 'Novel (CBT)', 'Practice questions on the JAMB novel.', cnt(K && K.novel, '195')]
+function examModeRows() {
+    var K = MW_COUNTS, wn = K ? Object.keys(K.waecBySubject || {}).length : 0, nn = K ? Object.keys(K.necoBySubject || {}).length : 0;
+    function cnt(n) { return !K ? 'Counting questions\u2026' : (n > 0 ? fmtNum(n) + ' questions' : 'Coming soon'); }
+    return [
+        ['monitor', 'JAMB CBT', 'Full timed CBT or one subject at a time, in the real exam format.', cnt(K && K.cbt)],
+        ['clipboard', 'JAMB Past Questions', 'Real questions from previous JAMB years, marked as you go.', cnt(K && K.exam)],
+        ['target', 'Mock Arena', 'Scheduled live mock exams with a UTME-style score.', cnt(K && K.mock)],
+        ['list', 'Topic Practice', 'Read the notes, then drill one topic until it sticks.', cnt(K && K.topic)],
+        ['book', 'Novel (CBT)', 'Practice questions on the JAMB novel.', cnt(K && K.novel)],
+        ['clipboard', 'WAEC Past Questions', 'Real questions from previous WAEC years' + (wn ? ', across ' + wn + ' subject' + (wn === 1 ? '' : 's') : '') + '.', cnt(K && K.waec)],
+        ['clipboard', 'NECO Past Questions', nn ? 'Real NECO questions across ' + nn + ' subject' + (nn === 1 ? '' : 's') + '.' : 'NECO practice is on its way.', cnt(K && K.neco)]
     ];
-    return m.map(function (x) { return '<div class="mw-mode"><div class="mw-ic">' + svg(x[0], 22) + '</div><div><h3>' + x[1] + '</h3><p>' + x[2] + '</p><em>' + x[3] + '</em></div></div>'; }).join('');
+}
+function examCountsEnsure() {
+    if (MW_COUNTS || window.__examCountsBusy) return; window.__examCountsBusy = true;
+    loadLiveQuestionCounts().then(function (c) { window.__examCountsBusy = false; if (mwApplyCounts(c) && typeof render === 'function') render(); }).catch(function () { window.__examCountsBusy = false; });
+}
+function mwModeCards() {
+    examCountsEnsure();
+    return examModeRows().map(function (x) { return '<div class="mw-mode"><div class="mw-ic">' + svg(x[0], 22) + '</div><div><h3>' + x[1] + '</h3><p>' + x[2] + '</p><em>' + x[3] + '</em></div></div>'; }).join('');
 }
 function renderLanding() {
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !lpInstalled();
@@ -32032,13 +32056,13 @@ function renderLanding() {
         '<hr>' + lpInstallBtn() + '<button data-action="open-faq">FAQs</button><a href="/privacy" data-lp="legal">Privacy Policy</a><a href="/terms" data-lp="legal">Terms of Service</a></div></div>' +
       '<div class="mw-g"><div class="mw-hd"><h1>Sit the UTME a hundred times before you sit it once.</h1>' +
       '<p class="mw-sub" style="margin-bottom:14px">Free timed CBT practice that works completely offline, so you can study anytime and anywhere.</p>' +
-      '<div class="mw-chips"><span><b>' + MW_STATS.questions + '</b> questions</span><span><b>' + SUBJECTS.length + '</b> subjects</span><span><b>Free</b> to start</span><span><b>Works completely</b> offline</span></div><div class="mw-inst-top">' + lpInstallBtn() + '</div></div>' +
+      '<div class="mw-chips"><span>' + (MW_STATS.questions ? '<b>' + MW_STATS.questions + '</b> questions' : '<b>Thousands</b> of questions') + '</span><span><b>' + SUBJECTS.length + '</b> subjects</span><span><b>Free</b> to start</span><span><b>Works completely</b> offline</span></div><div class="mw-inst-top">' + lpInstallBtn() + '</div></div>' +
       '<div class="mw-dm"><p class="mw-try">Try a real question \u2193</p><div class="mw-cbt" id="mw-cbt"><div class="mw-cbt-top"><span>Use of English \u00B7 Question 7 of 60</span><b id="mw-clock">01:40:00</b></div>' +
       '<p class="mw-q">Neither the principal nor the teachers ___ aware of the new rule.</p><div class="mw-opts">' + opts + '</div>' +
       '<p class="mw-fb" id="mw-fb" aria-live="polite">Tap your answer.</p><div id="mw-more"></div><div class="mw-ex" id="mw-ex" hidden></div></div></div>' +
       '</div></div></header>' +
       '<main class="mw-w"><div class="mw-stats">' +
-      '<div class="mw-stat"><b>' + MW_STATS.questions + '</b><span>Practice questions</span></div>' +
+      '<div class="mw-stat"><b>' + (MW_STATS.questions || '\u2014') + '</b><span>Practice questions</span></div>' +
       '<div class="mw-stat"><b>' + SUBJECTS.length + '</b><span>Subjects covered</span></div>' +
       '<div class="mw-stat"><b>5</b><span>Ways to practise</span></div>' +
       '<div class="mw-stat"><b>Free</b><span>Works completely offline</span></div></div>' +
@@ -32062,13 +32086,13 @@ function legalBody(kind) {
 function renderLegalPage() {
     var d = LP_LEGAL[state.legal];
     return '<div class="mwl"><div class="mw-w"><div class="mwl-top"><button data-lp="legalback">Back</button><div class="mw-brand" style="color:#0B8A55">' + logoSvg(26) + '<span>My<em style="color:#FFB224">UTME</em></span></div></div>' +
-        '<h1>' + d.t + '</h1><p class="u">Last updated: August 2026</p>' + legalBody(state.legal) + '</div></div>';
+        '<h1>' + d.t + '</h1><p class="u">Last updated: December 2026</p>' + legalBody(state.legal) + '</div></div>';
 }
 function renderPrivacyPolicy() {
-    return '<button class="back-link" data-action="set-view" data-view="profile">' + svg('chevleft', 14) + ' Back</button><h2 class="title" style="font-size:14px">Privacy Policy</h2><p class="sub" style="font-size:11px">Last updated: August 2026</p><div class="card mwl" style="position:static;overflow:visible;background:none;padding:12px">' + legalBody('privacy') + '</div>';
+    return '<button class="back-link" data-action="set-view" data-view="profile">' + svg('chevleft', 14) + ' Back</button><h2 class="title" style="font-size:14px">Privacy Policy</h2><p class="sub" style="font-size:11px">Last updated: December 2026</p><div class="card mwl" style="position:static;overflow:visible;background:none;padding:12px">' + legalBody('privacy') + '</div>';
 }
 function renderTermsOfService() {
-    return '<button class="back-link" data-action="set-view" data-view="profile">' + svg('chevleft', 14) + ' Back</button><h2 class="title" style="font-size:14px">Terms of Service</h2><p class="sub" style="font-size:11px">Last updated: August 2026</p><div class="card mwl" style="position:static;overflow:visible;background:none;padding:12px">' + legalBody('terms') + '</div>';
+    return '<button class="back-link" data-action="set-view" data-view="profile">' + svg('chevleft', 14) + ' Back</button><h2 class="title" style="font-size:14px">Terms of Service</h2><p class="sub" style="font-size:11px">Last updated: December 2026</p><div class="card mwl" style="position:static;overflow:visible;background:none;padding:12px">' + legalBody('terms') + '</div>';
 }
 function lpOpenLegal(kind) { state.legal = kind; state.drawerOpen = false; try { history.pushState({ mw: kind }, '', '/' + kind); } catch (e) {} render(); setTimeout(function () { var l = document.querySelector('.mwl'); if (l) l.scrollTop = 0; }, 50); }
 function lpCloseLegal() { state.legal = null; try { history.pushState({}, '', pathForView(state.view) || '/'); } catch (e) {} render(); }
@@ -34578,6 +34602,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>',
     lock: '<rect x="5" y="10.500" width="14" height="9.500" rx="2.500"/><path d="M8 10.500V8a4 4 0 018 0v2.500"/>',
     link: '<path d="M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1"/><path d="M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     users: '<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19.500c0-3.200 2.700-5 6-5s6 1.800 6 5"/>'
   };
   function ic(n, s) { s = s || 22; return '<svg class="mc-ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
@@ -34704,7 +34729,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   function senderName(uid, author) { if (same(uid, me())) return 'You'; return (S.nmap && S.nmap[uid]) || author || 'Student'; }
   function comm(id) { return (S.comms || []).filter(function (x) { return x.id === id; })[0]; }
   function isOwner(c) { return !!c && c.owner_id === me(); }
-  function canPost() { if (!view || view.type !== 'c') return true; var c = comm(view.id); return !c || !c.locked || isOwner(c) || siteAdmin(); }
+  var RS = { r: null };
+  function restricted() { var r = RS.r; return !!(r && (!r.until || new Date(r.until).getTime() > Date.now())) && !siteAdmin(); }
+  function canPost() { if (restricted()) return false; if (!view || view.type !== 'c') return true; var c = comm(view.id); return !c || !c.locked || siteAdmin(); }
   function relation(uid) { return (S.fr || []).filter(function (f) { return (f.requester === me() && f.addressee === uid) || (f.addressee === me() && f.requester === uid); })[0] || null; }
 
   /* reply quote is packed into the body with an invisible marker (same format as before, old messages still work) */
@@ -34819,7 +34846,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var q = S.q.toLowerCase(), all = S.comms.filter(function (c) { return !q || c.name.toLowerCase().indexOf(q) !== -1; });
     var mine = all.filter(function (c) { return S.mine[c.id] || siteAdmin(); }), other = all.filter(function (c) { return !(S.mine[c.id] || siteAdmin()); });
     mine.sort(function (a, b) { var x = (S.lastC[a.id] || {}).at || '', y = (S.lastC[b.id] || {}).at || ''; return x < y ? 1 : x > y ? -1 : 0; });
-    var h = siteAdmin() ? '<div style="padding:6px 16px 0"><button class="mc-btn full" data-a="setupdept">Set up department groups (Science, Art, Commercial)</button></div>' : '';
+    var h = siteAdmin() ? '<div style="padding:6px 16px 0;display:flex;gap:8px"><button class="mc-btn" style="flex:1" data-a="setupdept">Set up department groups</button><button class="mc-btn o" style="flex:1" data-a="reports">Reports &amp; restrictions</button></div>' : '';
     if (!all.length) return q ? emptyState('search', 'No match', 'No group with that name.') : emptyState('group', 'No groups yet', siteAdmin() ? 'Create the department groups to get started.' : 'Groups will appear here when the admin creates them.', siteAdmin() ? '<button class="mc-btn" data-a="setupdept">Set up department groups</button>' : '');
     if (mine.length) h += '<div class="mc-h">Your groups</div>' + mine.map(function (c) { return groupRow(c, true); }).join('');
     if (other.length) h += '<div class="mc-h">Discover groups</div>' + other.map(function (c) { return groupRow(c, false); }).join('');
@@ -34909,15 +34936,15 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var c = view.type === 'c' ? comm(view.id) : null, m = view.sel != null && view.rows ? view.rows[view.sel] : null;
     if (m) {
       var can = canDelete(m);
-      head.className = 'sel'; head.innerHTML = '<button class="mc-ib" data-a="unsel" aria-label="Cancel selection">' + ic('close', 24) + '</button><div class="mc-ht"><b>1 selected</b></div><button class="mc-ib" data-a="reply" data-k="' + view.sel + '" aria-label="Reply">' + ic('reply', 22) + '</button>' + (can ? '<button class="mc-ib" data-a="delask" data-k="' + view.sel + '" aria-label="Delete message">' + ic('trash', 22) + '</button>' : '');
+      head.className = 'sel'; head.innerHTML = '<button class="mc-ib" data-a="unsel" aria-label="Cancel selection">' + ic('close', 24) + '</button><div class="mc-ht"><b>1 selected</b></div><button class="mc-ib" data-a="reply" data-k="' + view.sel + '" aria-label="Reply">' + ic('reply', 22) + '</button>' + (can ? '<button class="mc-ib" data-a="delask" data-k="' + view.sel + '" aria-label="Delete message">' + ic('trash', 22) + '</button>' : '') + (!mine0(m) ? '<button class="mc-ib" data-a="report" data-k="' + view.sel + '" aria-label="Report message">' + ic('flag', 22) + '</button>' : '');
       return;
     }
     var title = view.title || 'Chat', subt = c ? ((S.counts[c.id] || 0) + ' member' + ((S.counts[c.id] || 0) === 1 ? '' : 's') + (c.locked ? ' \u00B7 locked' : '')) : deptOf(view.id);
-    head.className = ''; head.innerHTML = '<button class="mc-ib" data-a="back" aria-label="Back">' + ic('back', 24) + '</button>' + avatar(view.id, title, (c ? 'sq ' : '') + 'mc-hav') + '<div class="mc-ht" ' + (c ? 'data-a="info" style="cursor:pointer"' : '') + '><b>' + esc(title) + '</b><small>' + esc(subt) + '</small></div>' + (c ? '<button class="mc-ib" data-a="info" aria-label="Group info">' + ic('more', 22) + '</button>' : '');
+    head.className = ''; head.innerHTML = '<button class="mc-ib" data-a="back" aria-label="Back">' + ic('back', 24) + '</button>' + avatar(view.id, title, (c ? 'sq ' : '') + 'mc-hav') + '<div class="mc-ht" ' + (c ? 'data-a="info" style="cursor:pointer"' : '') + '><b>' + esc(title) + '</b><small>' + esc(subt) + '</small></div>' + (c ? '<button class="mc-ib" data-a="info" aria-label="Group info">' + ic('more', 22) + '</button>' : '<button class="mc-ib" data-a="dminfo" aria-label="Options">' + ic('more', 22) + '</button>');
   }
   function chatShell() {
     var locked = !canPost();
-    return '<div class="mc-msgs" id="mc-msgs"></div><div class="mc-comp">' + (locked ? '<div class="mc-lockbar" style="margin:0 -8px -8px">' + ic('lock', 16) + 'Only the group admin can send messages</div>' :
+    return '<div class="mc-msgs" id="mc-msgs"></div><div class="mc-comp">' + (locked ? '<div class="mc-lockbar" style="margin:0 -8px -8px">' + ic('lock', 16) + (restricted() ? 'You are restricted from chatting' + (RS.r.until ? ' until ' + new Date(RS.r.until).toLocaleString() : '') + '. Contact support if this is a mistake.' : 'Only the admin can send messages') + '</div>' :
       '<div class="mc-rb" id="mc-rb" hidden></div><div class="mc-crow"><div class="mc-pillbox"><input id="mc-in" type="text" placeholder="Message" autocomplete="off" enterkeyhint="send"><input type="file" id="mc-f" accept="image/*" hidden><button data-a="img" id="mc-imgb" aria-label="Send photo">' + ic('image', 24) + '</button></div><button class="mc-sendb" data-a="send" aria-label="Send">' + ic('send', 22) + '</button></div>') + '</div>';
   }
   function imgUrl(p) { try { return supabase.storage.from(BUCKET).getPublicUrl(p).data.publicUrl; } catch (e) { return ''; } }
@@ -35000,14 +35027,14 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var bg = sheet('<div class="mc-ginfo">' + avatar(c.id, c.name, 'sq') + '<b>' + esc(c.name) + (c.locked ? ' \uD83D\uDD12' : '') + '</b><span>' + esc(c.description || 'Study group') + '</span></div>' +
       '<button class="mc-btn g full" data-a="share">' + ic('link', 18).replace('class="mc-ic"', 'class="mc-ic" style="display:inline-block;vertical-align:-4px;margin-right:6px"') + 'Invite link</button>' +
       (siteAdmin() ? '<button class="mc-btn g full" data-a="adddept" data-i="Science">Add all Science students</button><button class="mc-btn g full" data-a="adddept" data-i="Art">Add all Art students</button><button class="mc-btn g full" data-a="adddept" data-i="Commercial">Add all Commercial students</button>' : '') +
-      ((isOwner(c) || siteAdmin()) ? '<button class="mc-btn g full" data-a="lock">' + (c.locked ? 'Unlock chat for everyone' : 'Lock chat (admin only)') + '</button>' : '') +
+      (siteAdmin() ? '<button class="mc-btn g full" data-a="lock">' + (c.locked ? 'Unlock chat for everyone' : 'Lock chat (admin only)') + '</button>' : '') +
       '<div class="mc-h" style="padding-left:0" id="mc-mh">Members</div><div id="mc-mem"><p>Loading\u2026</p></div>');
     try {
       var r = await supabase.from('mu_members').select('user_id,role').eq('community_id', view.id).limit(500), ids = (r.data || []).map(function (m) { return m.user_id; });
       var p = ids.length ? await supabase.from('mu_people').select('user_id,display_name').in('user_id', ids) : { data: [] }, nm = {}; (p.data || []).forEach(function (x) { nm[x.user_id] = x.display_name; });
       var mh = bg.querySelector('#mc-mh'), ml = bg.querySelector('#mc-mem'); if (!ml) return; mh.textContent = 'Members (' + ids.length + ')';
       ml.innerHTML = (r.data || []).map(function (m) { var n = same(m.user_id, me()) ? myName() + ' (You)' : ((S.nmap && S.nmap[m.user_id]) || nm[m.user_id] || 'Student');
-        return '<div class="mc-li" style="padding:8px 0;min-height:58px;cursor:default">' + avatar(m.user_id, n) + '<div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + esc(n) + (m.role === 'owner' ? '<span class="mc-tag">Group admin</span>' : '') + '</b>' + (siteAdmin() && !same(m.user_id, me()) ? '<button class="mc-btn r" data-a="remove" data-i="' + esc(m.user_id) + '">Remove</button>' : '') + '</div>' + (deptOf(m.user_id) ? '<div class="mc-l2"><span>' + esc(deptOf(m.user_id)) + '</span></div>' : '') + '</div></div>'; }).join('');
+        return '<div class="mc-li" style="padding:8px 0;min-height:58px;cursor:default">' + avatar(m.user_id, n) + '<div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + esc(n) + (m.role === 'owner' ? '<span class="mc-tag">Group admin</span>' : '') + '</b>' + (!same(m.user_id, me()) ? '<span style="display:flex;gap:6px;flex:none"><button class="mc-btn g" data-a="reportu" data-i="' + esc(m.user_id) + '" data-n="' + esc(n) + '">Report</button>' + (siteAdmin() ? '<button class="mc-btn g" data-a="restrict" data-i="' + esc(m.user_id) + '" data-n="' + esc(n) + '">Restrict</button><button class="mc-btn r" data-a="remove" data-i="' + esc(m.user_id) + '">Remove</button>' : '') + '</span>' : '') + '</div>' + (deptOf(m.user_id) ? '<div class="mc-l2"><span>' + esc(deptOf(m.user_id)) + '</span></div>' : '') + '</div></div>'; }).join('');
     } catch (e) { var ml2 = bg.querySelector('#mc-mem'); if (ml2) ml2.innerHTML = '<p>Could not load members.</p>'; }
   }
   function newGroupSheet() { sheet('<h3>New group</h3><p>Anyone on MyUTME can find and join it.</p><input id="mc-n" type="text" placeholder="Group name" maxlength="50"><input id="mc-d" type="text" placeholder="What is it about? (optional)" maxlength="140"><button class="mc-btn full" data-a="create">Create group</button>'); var n = document.getElementById('mc-n'); if (n) setTimeout(function () { n.focus(); }, 120); }
@@ -35047,6 +35074,16 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       if (a === 'gofind') { switchTab('find'); return; }
       if (a === 'newgroup') { if (!siteAdmin()) { toast('Only the admin can create groups.'); return; } newGroupSheet(); return; }
       if (a === 'setupdept') { setupDept(b); return; }
+      if (a === 'closesheet') { closeSheet(); return; }
+      if (a === 'report') { var rm = view && view.rows && view.rows[Number(b.dataset.k)]; if (rm) { var ru = rm.user_id || rm.sender; unselect(); reportSheet({ uid: ru, name: senderName(ru, rm.author), kind: view.type, cid: view.type === 'c' ? view.id : null, mid: rm.id || '', ex: preview(rm) }); } return; }
+      if (a === 'reportu') { reportSheet({ uid: id, name: b.dataset.n || nameOf(id), kind: 'user', cid: view && view.type === 'c' ? view.id : null, mid: '', ex: '' }); return; }
+      if (a === 'dminfo') { dmSheet(); return; }
+      if (a === 'rsend') { sendReport(b); return; }
+      if (a === 'restrict') { restrictSheet(id, b.dataset.n || nameOf(id)); return; }
+      if (a === 'rdo') { doRestrict(b); return; }
+      if (a === 'lift') { liftRestriction(id, b); return; }
+      if (a === 'reports') { reportsSheet(); return; }
+      if (a === 'rdismiss') { dismissReport(id, b); return; }
       if (a === 'adddept') { addDept(id, b); return; }
       if (a === 'homedept') { homeDeptTap(b); return; }
       if (a === 'info') { showInfo(); return; }
@@ -35064,7 +35101,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
         try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch (x) { prompt('Copy this invite link:', u); } return;
       }
       if (a === 'remove') { if (!siteAdmin()) return; if (!(await ask('Remove member?', 'They will be removed from this group.', 'Remove'))) return; var d = await supabase.from('mu_members').delete().eq('community_id', view.id).eq('user_id', id); if (d.error) throw d.error; S.counts[view.id] = Math.max(0, (S.counts[view.id] || 1) - 1); showInfo(); chatHead(); return; }
-      if (a === 'lock') { var cm = comm(view.id), nl = !cm.locked, ur = await supabase.from('mu_communities').update({ locked: nl }).eq('id', cm.id); if (ur.error) throw ur.error; cm.locked = nl; closeSheet(); var v0 = view; view = null; openChat(v0, cm.name); toast(nl ? 'Chat locked. Only admins can send.' : 'Chat unlocked'); return; }
+      if (a === 'lock') { if (!siteAdmin()) return; var cm = comm(view.id), nl = !cm.locked, ur = await supabase.from('mu_communities').update({ locked: nl }).eq('id', cm.id); if (ur.error) throw ur.error; cm.locked = nl; closeSheet(); var v0 = view; view = null; openChat(v0, cm.name); toast(nl ? 'Chat locked. Only admins can send.' : 'Chat unlocked'); return; }
       if (a === 'img') { document.getElementById('mc-f').click(); return; }
       if (a === 'add') {
         b.disabled = true; var ar = await supabase.from('mu_friends').insert([{ requester: me(), addressee: id, status: 'pending' }]); if (ar.error) { b.disabled = false; throw ar.error; }
@@ -35082,12 +35119,12 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
         var sr = view.type === 'c' ? await supabase.from('mu_messages').insert([{ community_id: view.id, user_id: me(), author: myName(), body: body }]) : await supabase.from('mu_dms').insert([{ sender: me(), recipient: view.id, body: body }]);
         if (sr.error) { inp.value = t; throw sr.error; } view.reply = null; renderRb(); pull(); return;
       }
-    } catch (er) { toast(errKind(er) === 'offline' ? 'No internet connection. Check your network and try again.' : /row-level|policy|permission/i.test(String(er && er.message)) ? 'Not allowed (the chat may be locked, or you are not a member).' : 'Something went wrong. Please try again.'); }
+    } catch (er) { toast(errKind(er) === 'offline' ? 'No internet connection. Check your network and try again.' : /restricted/i.test(String(er && er.message)) ? (loadRestriction().then(function () { if (view) { main.innerHTML = chatShell(); chatHead(); pull(); } }), 'You are restricted from chatting.') : /row-level|policy|permission/i.test(String(er && er.message)) ? 'Not allowed (the chat may be locked, or you are not a member).' : 'Something went wrong. Please try again.'); }
   }
   function switchTab(t) { tab = t; S.q = ''; S.sug = 20; if (view) { view = null; clearInterval(timer); } if (t === 'requests') { markReqSeen(); } draw(); if (t === 'chats' || t === 'find' || t === 'requests') loadPeople(true).then(function () { if (!view && tab === t) draw(); }); }
   async function open(t) {
     if (!me()) { toast('Please sign in to use Community.'); return; }
-    root.classList.add('on'); try { sessionStorage.setItem('mu_cm_open', '1'); } catch (e) {} view = null; clearInterval(timer); S.comms = null; S.people = null; S.fr = null; S.err = ''; S.q = ''; S.sug = 20; tab = (t && /^(chats|groups|find|requests)$/.test(t)) ? t : tab; if (tab === 'requests') markReqSeen(); draw(); ensurePerson(); loadPeople();
+    root.classList.add('on'); try { sessionStorage.setItem('mu_cm_open', '1'); } catch (e) {} view = null; clearInterval(timer); S.comms = null; S.people = null; S.fr = null; S.err = ''; S.q = ''; S.sug = 20; tab = (t && /^(chats|groups|find|requests)$/.test(t)) ? t : tab; if (tab === 'requests') markReqSeen(); draw(); ensurePerson(); loadPeople(); markVisited(); loadRestriction();
   }
   function banner(on) { var b = document.getElementById('mc-banner'); if (on && !b) { b = document.createElement('div'); b.id = 'mc-banner'; b.textContent = 'You have been invited to a MyUTME community. Log in or create an account and you will join automatically.'; document.body.appendChild(b); } else if (!on && b) b.remove(); }
   function pendingDm() { var id = null; try { id = localStorage.getItem(JD); } catch (e) {} if (!id || !me()) return false; try { localStorage.removeItem(JD); } catch (e) {} root.classList.add('on'); tab = 'chats'; S.fr = null; S.people = null; loadPeople().then(function () { openChat({ type: 'd', id: id }, nameOf(id)); }); return true; }
@@ -35160,6 +35197,77 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var s = document.createElement('style'); s.textContent = '#mu-dept-card{display:flex;align-items:center;gap:12px;margin:12px 14px 4px;padding:13px 14px;border-radius:18px;background:linear-gradient(135deg,#0B6B45,#0F8556);color:#fff;box-shadow:0 6px 16px rgba(11,107,69,.25);font-family:system-ui,-apple-system,sans-serif}#mu-dept-card .mdc-ic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}#mu-dept-card .mc-ic{display:block}#mu-dept-card .mdc-tx{flex:1;min-width:0}#mu-dept-card b{display:block;font-size:15.5px;line-height:1.2}#mu-dept-card span{display:block;font-size:12.5px;opacity:.9;margin-top:2px}#mu-dept-card .mdc-bt{flex:none;height:36px;padding:0 15px;border:0;border-radius:18px;background:#fff;color:#0B6B45;font:800 13.5px system-ui;cursor:pointer}#mu-dept-card .mdc-bt:disabled{opacity:.6}'; document.head.appendChild(s);
     var raf = 0; new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; placeHomeCard(); }); }).observe(document.body, { childList: true, subtree: true });
     setInterval(placeHomeCard, 3000);
+  })();
+
+  /* ---------- reports, restrictions, first-visit prompt ---------- */
+  async function loadRestriction() { if (!me() || !window.supabase) return; try { var r = await supabase.from('mu_restrictions').select('until,reason').eq('user_id', me()).limit(1); if (r.error) return; RS.r = (r.data && r.data[0]) || null; } catch (e) {} }
+  function visited() { try { return localStorage.getItem('mu_comm_visited_' + me()) === '1'; } catch (e) { return false; } }
+  function markVisited() { try { if (me()) localStorage.setItem('mu_comm_visited_' + me(), '1'); } catch (e) {} }
+  var RP = null, SELECT_CSS = 'width:100%;border:1.5px solid #D4DCD3;border-radius:14px;padding:13px 14px;font:16px system-ui;margin:0 0 10px;background:#fff;color:#10241A';
+  function reportSheet(t) {
+    RP = t;
+    sheet('<h3>Report ' + esc(t.name) + '</h3><p>Tell us what happened. Only the admin sees your report.</p>' + (t.ex ? '<p style="background:#F0F4EF;border-radius:12px;padding:10px 12px;color:#10241A;word-break:break-word">\u201C' + esc(String(t.ex).slice(0, 160)) + '\u201D</p>' : '') +
+      '<select id="mc-rr" style="' + SELECT_CSS + '"><option>Abuse or bullying</option><option>Harassment or threats</option><option>Inappropriate content</option><option>Spam or scam</option><option>Sharing exam answers or cheating</option><option>Other</option></select>' +
+      '<input id="mc-rn" type="text" maxlength="200" placeholder="Add details (optional)"><button class="mc-btn r full" data-a="rsend">Send report</button><button class="mc-btn g full" data-a="closesheet">Cancel</button>');
+  }
+  async function sendReport(b) {
+    if (!RP) return; var rs = document.getElementById('mc-rr').value, nt = (document.getElementById('mc-rn').value || '').trim(); b.disabled = true;
+    try { var r = await supabase.from('mu_reports').insert([{ reporter: me(), reported_user: RP.uid, kind: RP.kind, community_id: RP.cid, message_id: String(RP.mid || ''), excerpt: String(RP.ex || '').slice(0, 300), reason: rs, note: nt }]); if (r.error) throw r.error; closeSheet(); toast('Report sent. The admin will review it.'); }
+    catch (e) { b.disabled = false; toast('Could not send the report. Please try again.'); }
+  }
+  function dmSheet() {
+    if (!view || view.type !== 'd') return; var u = view.id, n = view.title || nameOf(u);
+    sheet('<div class="mc-ginfo">' + avatar(u, n) + '<b>' + esc(n) + '</b><span>' + esc(deptOf(u) || 'MyUTME student') + '</span></div><button class="mc-btn r full" data-a="reportu" data-i="' + esc(u) + '" data-n="' + esc(n) + '">Report this student</button>' + (siteAdmin() ? '<button class="mc-btn g full" data-a="restrict" data-i="' + esc(u) + '" data-n="' + esc(n) + '">Restrict from chatting</button>' : '') + '<button class="mc-btn g full" data-a="closesheet">Close</button>');
+  }
+  function restrictSheet(uid, name) {
+    if (!siteAdmin()) return;
+    sheet('<h3>Restrict ' + esc(name) + '</h3><p>They can still read chats but cannot send messages or photos.</p><select id="mc-rh" style="' + SELECT_CSS + '"><option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="168">7 days</option><option value="0">Permanently</option></select><input id="mc-rwhy" type="text" maxlength="120" placeholder="Reason (optional)"><button class="mc-btn r full" data-a="rdo" data-i="' + esc(uid) + '">Restrict</button><button class="mc-btn g full" data-a="closesheet">Cancel</button>');
+  }
+  async function doRestrict(b) {
+    if (!siteAdmin()) return; var hrs = Number(document.getElementById('mc-rh').value) || null, why = (document.getElementById('mc-rwhy').value || '').trim(); b.disabled = true;
+    try { var r = await supabase.rpc('mu_restrict', { p_user: b.dataset.i, p_hours: hrs, p_reason: why }); if (r.error) throw r.error; closeSheet(); toast('Student restricted from chatting.'); }
+    catch (e) { b.disabled = false; toast(/mu_restrict|function|schema cache/i.test(String(e && e.message)) ? 'Run community-safety.sql in Supabase once, then try again.' : 'Could not restrict. Please try again.'); }
+  }
+  async function liftRestriction(uid, b) {
+    if (!siteAdmin()) return; b.disabled = true;
+    try { var r = await supabase.rpc('mu_unrestrict', { p_user: uid }); if (r.error) throw r.error; toast('Restriction removed.'); reportsSheet(); } catch (e) { b.disabled = false; toast('Could not remove the restriction.'); }
+  }
+  async function dismissReport(id, b) {
+    if (!siteAdmin()) return; b.disabled = true;
+    try { var r = await supabase.from('mu_reports').update({ status: 'resolved' }).eq('id', id); if (r.error) throw r.error; reportsSheet(); } catch (e) { b.disabled = false; toast('Could not update the report.'); }
+  }
+  async function reportsSheet() {
+    if (!siteAdmin()) return;
+    var bg = sheet('<h3>Reports &amp; restrictions</h3><div id="mc-rep"><p>Loading\u2026</p></div><button class="mc-btn g full" data-a="closesheet">Close</button>');
+    try {
+      var r = await supabase.from('mu_reports').select('id,reporter,reported_user,reason,note,excerpt,created_at').eq('status', 'open').order('created_at', { ascending: false }).limit(50); if (r.error) throw r.error;
+      var rs = await supabase.from('mu_restrictions').select('user_id,until,reason').limit(100), rows = r.data || [], res = (rs.data || []).filter(function (x) { return !x.until || new Date(x.until).getTime() > Date.now(); });
+      var ids = {}; rows.forEach(function (x) { ids[x.reporter] = 1; ids[x.reported_user] = 1; }); res.forEach(function (x) { ids[x.user_id] = 1; });
+      var il = Object.keys(ids).filter(Boolean), nm = {}; if (il.length) { var pp = await supabase.from('mu_people').select('user_id,display_name').in('user_id', il); (pp.data || []).forEach(function (x) { nm[x.user_id] = x.display_name; }); }
+      function N(u) { return esc(nm[u] || nameOf(u)); }
+      var el = bg.querySelector('#mc-rep'); if (!el) return;
+      var html = '<div class="mc-h" style="padding-left:0">Open reports (' + rows.length + ')</div>' + (rows.length ? '' : '<p>No open reports.</p>');
+      rows.forEach(function (x) { html += '<div style="border:1.5px solid #E3E9E2;border-radius:14px;padding:11px 12px;margin:0 0 10px;color:#10241A"><b>' + N(x.reported_user) + '</b> <span style="color:#667781;font-size:13px">reported by ' + N(x.reporter) + '</span><div style="font-size:14px;margin-top:4px">' + esc(x.reason || '') + (x.note ? ' \u2013 ' + esc(x.note) : '') + '</div>' + (x.excerpt ? '<div style="background:#F0F4EF;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13.5px;word-break:break-word">\u201C' + esc(x.excerpt) + '\u201D</div>' : '') + '<div style="display:flex;gap:8px;margin-top:9px"><button class="mc-btn r" data-a="restrict" data-i="' + esc(x.reported_user) + '" data-n="' + esc(nm[x.reported_user] || 'Student') + '">Restrict</button><button class="mc-btn g" data-a="rdismiss" data-i="' + esc(x.id) + '">Dismiss</button></div></div>'; });
+      html += '<div class="mc-h" style="padding-left:0">Restricted students (' + res.length + ')</div>' + (res.length ? '' : '<p>No one is restricted.</p>');
+      res.forEach(function (x) { html += '<div class="mc-li" style="padding:8px 0;min-height:52px;cursor:default"><div class="mc-lb" style="border:0;margin:0;padding:0"><div class="mc-l1"><b>' + N(x.user_id) + '</b><button class="mc-btn g" data-a="lift" data-i="' + esc(x.user_id) + '">Lift</button></div><div class="mc-l2"><span>' + (x.until ? 'Until ' + esc(new Date(x.until).toLocaleString()) : 'Permanent') + '</span></div></div></div>'; });
+      el.innerHTML = html;
+    } catch (e) { var e2 = bg.querySelector('#mc-rep'); if (e2) e2.innerHTML = '<p>Could not load. Run community-safety.sql in Supabase once.</p>'; }
+  }
+  function placeGate() {
+    try {
+      var st = (typeof state !== 'undefined' && state) || {};
+      if (!me() || siteAdmin() || visited() || st.view !== 'home' || document.getElementById('mu-gate') || root.classList.contains('on')) return;
+      if (sessionStorage.getItem('mu_gate_later') === '1') return;
+      var d = document.createElement('div'); d.id = 'mu-gate';
+      d.innerHTML = '<div class="mg-c"><div class="mg-i">' + ic('group', 34) + '</div><h2>Visit Community</h2><p>Community is where you chat with friends and join your department group (Science, Art or Commercial). Please open it now to join your group and see updates from the admin.</p><button class="mg-go">Open Community</button><button class="mg-later">Remind me later</button></div>';
+      document.body.appendChild(d);
+      d.querySelector('.mg-go').onclick = function () { d.remove(); markVisited(); open(); };
+      d.querySelector('.mg-later').onclick = function () { try { sessionStorage.setItem('mu_gate_later', '1'); } catch (e) {} d.remove(); };
+    } catch (e) {}
+  }
+  (function () {
+    var s = document.createElement('style'); s.textContent = '.icon-btn.labeled[data-action="open-community"]{width:auto;height:34px;padding:0 11px 0 9px;gap:5px;color:#fff;background:rgba(255,255,255,.2);border-radius:999px;font-size:12.5px;font-weight:800;white-space:nowrap;display:inline-flex;align-items:center}#mu-gate{position:fixed;inset:0;z-index:99990;background:rgba(8,30,20,.6);display:grid;place-items:center;padding:20px;font-family:system-ui,-apple-system,sans-serif}#mu-gate .mg-c{background:#fff;border-radius:24px;padding:24px 20px;max-width:340px;width:100%;text-align:center;color:#10241A}#mu-gate .mg-i{width:64px;height:64px;border-radius:20px;background:#E3F3EA;color:#0B6B45;display:grid;place-items:center;margin:0 auto 12px}#mu-gate h2{margin:0 0 8px;font-size:21px}#mu-gate p{margin:0 0 16px;font-size:14.5px;line-height:1.45;color:#4C5F55}#mu-gate button{display:block;width:100%;border:0;border-radius:26px;font:800 15px system-ui;cursor:pointer}#mu-gate .mg-go{height:48px;background:#0B6B45;color:#fff}#mu-gate .mg-later{height:40px;margin-top:6px;background:none;color:#667781;font-weight:600}'; document.head.appendChild(s);
+    setInterval(placeGate, 2500); setInterval(loadRestriction, 60000); setTimeout(loadRestriction, 3000);
   })();
 
   /* ---------- boot ---------- */
