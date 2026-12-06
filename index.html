@@ -33125,6 +33125,7 @@ function swCheckUpdate(timeoutMs) {
     var shown = false;
     function inExam() { return ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam'].indexOf(state.view) !== -1 || !!state.aiSending; }
     function showBanner() {
+        return;   /* disabled: updates now install quietly in the background, with no banner */
         if (shown || !navigator.onLine) return; shown = true;
         var b = document.createElement('button');
         b.id = 'upd-banner'; b.type = 'button';
@@ -34541,6 +34542,12 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   }
   function suppressed(){var l=+LS('mu_upd_later')||0,d=+LS('mu_upd_done')||0;return Date.now()<l||Date.now()-d<20*60*1000}
   function showUpdate(n){
+    /* No more "Update available" popup. A new version installs quietly and is used the next time the app is opened. */
+    try{
+      if(n){snap=n;LS('mu_manifest_snap',JSON.stringify(n))}
+      if(waiting&&navigator.serviceWorker&&navigator.serviceWorker.controller)waiting.postMessage({type:'SKIP_WAITING'});
+    }catch(e){}
+    return;
     if(shown||!navigator.onLine||inExam()||suppressed())return;shown=true;
     var changed=n&&snap&&(n.name!==snap.name||n.icon!==snap.icon);
     var bg=$('div','','mu-sheet-bg mid');
@@ -34681,11 +34688,102 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     '#mc-toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translate(-50%,-140%);z-index:9700;background:#10241A;color:#fff;padding:12px 18px;border-radius:14px;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:min(92vw,420px);transition:transform .25s ease;display:flex;gap:10px;align-items:center}#mc-toast.on{transform:translate(-50%,0)}#mc-toast.tap{cursor:pointer}' +
     '#mc-banner{position:fixed;left:12px;right:12px;bottom:12px;z-index:9400;background:#0B6B45;color:#fff;padding:12px 14px;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}' +
     '.mc-dot{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#E2543A;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;pointer-events:none}' +
+    '#mu-cm .mc-off{flex:none;background:#2B3A33;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:6px 12px}#mu-cm .mc-off[hidden]{display:none}' +
     '@media(prefers-reduced-motion:reduce){#mu-cm *{animation:none!important;transition:none!important}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   /* ---------- state ---------- */
   var root, app, head, main, navEl, timer = null, tab = 'chats', view = null, U = {}, lastTot = null, lastMark = {}, reqCount = 0, swiped = 0, toastT = null;
+
+  /* ---------- offline-first layer: users, groups and chats are stored on the phone; unsent messages wait in an outbox ---------- */
+  var CK = 'mu_cm_c_', MK = 'mu_cm_m_', OK = 'mu_cm_o_', MI = 'mu_cm_mi_', persistT = null, flushing = false, outbox = null, offEl = null;
+  function jget(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function dropMsgCaches() { var idx = jget(MI + me()) || []; idx.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); jset(MI + me(), []); }
+  function persist() {
+    clearTimeout(persistT);
+    persistT = setTimeout(function () {
+      if (!me()) return;
+      var o = { comms: S.comms, mine: S.mine, counts: S.counts, people: S.people, fr: S.fr, lastD: S.lastD, lastC: S.lastC, at: Date.now() };
+      if (!jset(CK + me(), o)) { dropMsgCaches(); jset(CK + me(), o); }
+    }, 400);
+  }
+  function hydrate() {
+    if (!me()) return; var o = jget(CK + me()); if (!o) return;
+    if (S.comms === null && Array.isArray(o.comms)) { S.comms = o.comms; S.mine = o.mine || {}; S.counts = o.counts || {}; }
+    if ((S.people === null || S.fr === null) && Array.isArray(o.people) && Array.isArray(o.fr)) {
+      S.people = o.people; S.fr = o.fr; S.nmap = {}; S.dept = {};
+      o.people.forEach(function (x) { S.nmap[x.user_id] = x.display_name; if (x.department) S.dept[x.user_id] = x.department; });
+    }
+    if (o.lastD && !Object.keys(S.lastD).length) S.lastD = o.lastD;
+    if (o.lastC && !Object.keys(S.lastC).length) S.lastC = o.lastC;
+  }
+  function hasData() { return tab === 'groups' ? S.comms !== null : (S.fr !== null && S.people !== null); }
+  function mkey(v) { return MK + me() + '_' + v.type + '_' + v.id; }
+  function loadMsgCache(v) { var o = jget(mkey(v)); return o && Array.isArray(o.r) ? o : null; }
+  function saveMsgCache(v, rows, rc) {
+    var k = mkey(v), o = { r: rows.slice(-150), c: rc || { read: null, seen: null } };
+    if (!jset(k, o)) { dropMsgCaches(); jset(k, o); }
+    var idx = jget(MI + me()) || []; idx = idx.filter(function (x) { return x !== k; }); idx.push(k);
+    while (idx.length > 25) { try { localStorage.removeItem(idx.shift()); } catch (e) {} }
+    jset(MI + me(), idx);
+  }
+  var pfAt = 0;
+  async function prefetchChats() {
+    if (!me() || !window.supabase || !navigator.onLine || Date.now() - pfAt < 60000) return; pfAt = Date.now();
+    var list = [];
+    Object.keys(S.lastD || {}).forEach(function (u) { list.push({ type: 'd', id: u, at: S.lastD[u].at }); });
+    Object.keys(S.lastC || {}).forEach(function (c) { list.push({ type: 'c', id: c, at: S.lastC[c].at }); });
+    list.sort(function (x, y) { return x.at < y.at ? 1 : -1; });
+    for (var i = 0; i < Math.min(list.length, 8); i++) {
+      if (!navigator.onLine) break;
+      try { var r = await fetchMsgs(list[i].type === 'c', list[i]); if (!r.error) { var old = loadMsgCache(list[i]); saveMsgCache(list[i], r.data || [], old ? old.c : null); } } catch (e) {}
+    }
+  }
+  function getOut() { if (!outbox || outbox._u !== me()) { var a = jget(OK + me()); outbox = Array.isArray(a) ? a : []; outbox._u = me(); } return outbox; }
+  function saveOut() { jset(OK + me(), getOut().slice()); }
+  function outFor(v) { return getOut().filter(function (o) { return o.t === v.type && o.i === v.id; }); }
+  function queueMsg(v, body) { var o = { q: Date.now() + '-' + Math.random().toString(36).slice(2, 7), t: v.type, i: v.id, b: body, at: new Date().toISOString(), n: 0 }; getOut().push(o); saveOut(); return o; }
+  function mergeOut(rows, v) {
+    var pend = outFor(v); if (!pend.length) return rows;
+    var res = rows.slice(), dropped = false;
+    pend.forEach(function (o) {
+      var done = o.ta && rows.some(function (m) { return same(m.user_id || m.sender, me()) && m.body === o.b && new Date(m.created_at).getTime() >= o.ta - 5000; });
+      if (done) { if (!o.busy) { getOut().splice(getOut().indexOf(o), 1); dropped = true; } return; }
+      res.push({ id: null, pending: true, q: o.q, body: o.b, created_at: o.at, user_id: me(), sender: me(), author: myName(), image_path: null });
+    });
+    if (dropped) saveOut();
+    return res;
+  }
+  function netUi() {
+    if (!root || !offEl) return; var n = getOut().length, off = !navigator.onLine;
+    offEl.hidden = !(off || n);
+    offEl.textContent = off ? ('You are offline' + (n ? ' \u00B7 ' + n + ' message' + (n === 1 ? '' : 's') + ' waiting to send' : ' \u00B7 showing saved chats')) : ('Sending ' + n + ' message' + (n === 1 ? '' : 's') + '\u2026');
+  }
+  async function flushOutbox() {
+    if (flushing || !me() || !window.supabase || !navigator.onLine || !getOut().length) return; flushing = true;
+    try {
+      while (getOut().length) {
+        var o = getOut()[0], r; o.busy = true; o.ta = Date.now(); o.n = (o.n || 0) + 1;
+        try { r = o.t === 'c' ? await supabase.from('mu_messages').insert([{ community_id: o.i, user_id: me(), author: myName(), body: o.b }]) : await supabase.from('mu_dms').insert([{ sender: me(), recipient: o.i, body: o.b }]); }
+        catch (ex) { r = { error: ex }; }
+        o.busy = false;
+        if (r.error) {
+          var msg = String(r.error.message || ''), k = errKind(r.error);
+          if (k === 'offline') { o.n--; break; }
+          if (/restricted/i.test(msg) || /row-level|policy|permission/i.test(msg) || o.n >= 8) {
+            getOut().shift(); saveOut(); if (/restricted/i.test(msg)) loadRestriction();
+            toast(/restricted/i.test(msg) ? 'You are restricted from chatting.' : /row-level|policy|permission/i.test(msg) ? 'A message was not sent (the chat may be locked, or you are not a member).' : 'A message could not be sent.');
+            continue;
+          }
+          saveOut(); break;
+        }
+        getOut().shift(); saveOut();
+        if (view && view.type === o.t && view.id === o.i) { var el = document.getElementById('mc-msgs'); if (el) el.dataset.sig = ''; pull(); }
+        loadPreviews();
+      }
+    } finally { flushing = false; netUi(); }
+  }
   var S = { comms: null, mine: {}, counts: {}, people: null, fr: null, err: '', q: '', nmap: {}, dept: {}, sug: 20, lastD: {}, lastC: {} };
   var PAL = ['#0B6B45', '#2563A8', '#B4531F', '#7A3DB5', '#A8324F', '#1F7A8C', '#8A6D00', '#4B5D2A'];
   function colorFor(uid) { var h = 0, t = String(uid || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
@@ -34720,6 +34818,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   function errCard() {
     if (S.err === 'setup') return '<div class="mc-err"><h3>Community not set up yet</h3><p>Run <b>community-setup.sql</b> once in your Supabase SQL editor, then reopen Community.</p></div>';
     var off = S.err === 'offline';
+    return '<div class="mc-err"><h3>' + (off ? 'No internet connection' : 'Could not load Community') + '</h3><p>' + (off ? 'Connect once to load your friends and groups. After that they open instantly, even without internet.' : 'Something went wrong. Please try again.') + '</p><button class="mc-btn" data-a="retry">Try again</button></div>';
     return '<div class="mc-err"><h3>' + (off ? 'No internet connection' : 'Could not load Community') + '</h3><p>' + (off ? 'Check your network and try again.' : 'Something went wrong. Please try again.') + '</p><button class="mc-btn" data-a="retry">Try again</button></div>';
   }
   function hhmm(d) { try { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
@@ -34751,20 +34850,23 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       var a = await supabase.from('mu_communities').select('id,name,description,owner_id,locked').order('created_at', { ascending: false }).limit(80), b = await supabase.from('mu_members').select('community_id,user_id').limit(4000);
       if (a.error || b.error) throw (a.error || b.error);
       S.comms = a.data || []; S.mine = {}; S.counts = {};
-      (b.data || []).forEach(function (m) { S.counts[m.community_id] = (S.counts[m.community_id] || 0) + 1; if (m.user_id === me()) S.mine[m.community_id] = 1; }); S.err = '';
-    } catch (e) { S.comms = null; S.err = errKind(e); }
+      (b.data || []).forEach(function (m) { S.counts[m.community_id] = (S.counts[m.community_id] || 0) + 1; if (m.user_id === me()) S.mine[m.community_id] = 1; }); S.err = ''; persist();
+    } catch (e) { if (!S.comms) { S.comms = null; S.err = errKind(e); } }
     draw(); loadPreviews();
   }
   async function loadPeople(silent) {
+    var changed = false;
     try {
       var plist, pr = await supabase.rpc('mu_all_people');
       if (pr.error || !Array.isArray(pr.data)) { var p = await supabase.from('mu_people').select('user_id,display_name,department').order('display_name').limit(5000); if (p.error) p = await supabase.from('mu_people').select('user_id,display_name').order('display_name').limit(5000); if (p.error) throw p.error; plist = p.data || []; }
       else plist = pr.data.map(function (x) { return { user_id: x.user_id, display_name: x.display_name, department: x.department }; });
-      S.dept = {}; plist.forEach(function (x) { if (x.department) S.dept[x.user_id] = x.department; });
       var f = await supabase.from('mu_friends').select('id,requester,addressee,status').limit(3000); if (f.error) throw f.error;
-      S.nmap = {}; plist.forEach(function (x) { S.nmap[x.user_id] = x.display_name; }); S.people = plist; S.fr = f.data || []; S.err = '';
-    } catch (e) { if (!silent || !S.people) { S.people = null; S.err = errKind(e); } }
-    if (!silent) draw();
+      S.dept = {}; plist.forEach(function (x) { if (x.department) S.dept[x.user_id] = x.department; });
+      S.nmap = {}; plist.forEach(function (x) { S.nmap[x.user_id] = x.display_name; });
+      var psig = plist.length + '|' + plist.map(function (x) { return x.user_id + x.display_name; }).join(',').length + '|' + (f.data || []).map(function (x) { return x.id + x.status; }).join(',');
+      changed = psig !== S._psig; S._psig = psig; S.people = plist; S.fr = f.data || []; S.err = ''; persist();
+    } catch (e) { if (!S.people) { S.people = null; S.err = errKind(e); } }
+    if (!silent || changed) draw();
     loadPreviews();
   }
   var pvBusy = false;
@@ -34777,7 +34879,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       if (ids.length) { var c = await supabase.from('mu_messages').select('community_id,user_id,author,body,image_path,created_at').in('community_id', ids).order('created_at', { ascending: false }).limit(400);
         if (!c.error) { var lc = {}; (c.data || []).forEach(function (m) { if (!lc[m.community_id]) lc[m.community_id] = { t: preview(m), at: m.created_at, who: same(m.user_id, me()) ? 'You' : (S.nmap[m.user_id] || m.author || 'Student') }; }); S.lastC = lc; } }
     } catch (e) {}
-    pvBusy = false; if (root && root.classList.contains('on') && !view) { var ae = document.activeElement; if (!(ae && ae.id === 'mc-s')) draw(); }
+    persist(); pvBusy = false; prefetchChats(); if (root && root.classList.contains('on') && !view) { var ae = document.activeElement; if (!(ae && ae.id === 'mc-s')) draw(); }
   }
   async function refreshUnread() {
     if (!me() || !window.supabase) { U = {}; reqCount = 0; ensureBadges(); return; }
@@ -34873,7 +34975,13 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     if (sent.length) h += '<div class="mc-h">Sent requests (' + sent.length + ')</div>' + sent.map(function (f) { return '<div class="mc-li">' + avatar(f.addressee, nameOf(f.addressee)) + '<div class="mc-lb"><div class="mc-l1"><b>' + esc(nameOf(f.addressee)) + '</b></div><div class="mc-l2"><span>' + esc(deptOf(f.addressee) || 'Request sent') + '</span><button class="mc-btn g" data-a="decline" data-i="' + f.id + '">Cancel</button></div></div></div>'; }).join('');
     return h;
   }
-  function needs() { if (S.err) return errCard(); if (tab === 'groups') { if (S.comms === null) { loadGroups(); return '<div class="mc-empty"><p>Loading\u2026</p></div>'; } } else if (S.fr === null || S.people === null) { loadPeople(); return '<div class="mc-empty"><p>Loading\u2026</p></div>'; } return null; }
+  function needs() {
+    if (hasData()) return null;
+    if (S.err) return errCard();
+    if (!navigator.onLine) { S.err = 'offline'; return errCard(); }
+    if (tab === 'groups') loadGroups(); else loadPeople();
+    return '<div class="mc-empty"><p>Loading\u2026</p></div>';
+  }
   function shell() {
     var w = needs(); if (w) return w;
     if (tab === 'groups') return searchBox('Search groups') + '<div id="mc-list">' + groupsList() + '</div>';
@@ -34901,6 +35009,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
 
   /* ---------- message ticks (sent / delivered / read) ---------- */
   function tickSvg(s) {
+    if (s === 'pending') return '<svg class="mc-tk" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#667781" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="waiting to send"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg>';
     var c = s === 'read' ? '#34B7F1' : '#667781', one = '<path d="M4 12.5l4.5 4.5L18 7.5"/>', two = '<path d="M1.5 12.5L6 17 15.5 7.5"/><path d="M8.5 15.2l1.8 1.8L20 7.5"/>';
     return '<svg class="mc-tk" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="' + c + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="' + s + '">' + (s === 'sent' ? one : two) + '</svg>';
   }
@@ -34949,8 +35058,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       '<div class="mc-rb" id="mc-rb" hidden></div><div class="mc-crow"><div class="mc-pillbox"><input id="mc-in" type="text" placeholder="Message" autocomplete="off" enterkeyhint="send"><input type="file" id="mc-f" accept="image/*" hidden><button data-a="img" id="mc-imgb" aria-label="Send photo">' + ic('image', 24) + '</button></div><button class="mc-sendb" data-a="send" aria-label="Send">' + ic('send', 22) + '</button></div>') + '</div>';
   }
   function imgUrl(p) { try { return supabase.storage.from(BUCKET).getPublicUrl(p).data.publicUrl; } catch (e) { return ''; } }
-  async function fetchMsgs(isC) {
-    var cols = isC ? 'id,user_id,author,body,image_path,created_at' : 'id,sender,body,image_path,created_at', v = view;
+  async function fetchMsgs(isC, vv) {
+    var cols = isC ? 'id,user_id,author,body,image_path,created_at' : 'id,sender,body,image_path,created_at', v = vv || view;
     function build(c) { return isC ? supabase.from('mu_messages').select(c).eq('community_id', v.id).order('created_at').limit(300) : supabase.from('mu_dms').select(c).or('and(sender.eq.' + me() + ',recipient.eq.' + v.id + '),and(sender.eq.' + v.id + ',recipient.eq.' + me() + ')').order('created_at').limit(300); }
     var r = await build(cols); if (r.error && /\bid\b|column/i.test(String(r.error.message || ''))) r = await build(cols.replace('id,', '')); return r;
   }
@@ -34960,28 +35069,42 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     return view.type === 'c' && (isOwner(comm(view.id)) || siteAdmin());
   }
   function mine0(m) { return same(m.user_id || m.sender, me()); }
+  function paint(el, v, rows, rc) {
+    var isC = v.type === 'c', all = mergeOut(rows, v); v.base = rows; v.rc = rc;
+    var sig = all.map(function (m) { return m.pending ? 'p' + m.q : (m.id || m.created_at) + (mine0(m) ? tickState(m, v, rc).charAt(0) + (rc.read && new Date(rc.read).getTime() >= new Date(m.created_at).getTime() && v.type === 'd' ? 'b' : '') : ''); }).join(',') + '|' + Object.keys(S.nmap || {}).length;
+    if (el.dataset.sig === sig && el.dataset.v === String(v.id)) return;
+    var near = el.scrollHeight - el.scrollTop - el.clientHeight < 90, keep = el.scrollTop, first = !el.dataset.s, cur = isC ? (comm(v.id) || {}) : {}, prevDay = '', prevU = null, html = '';
+    v.rows = all; if (v.sel != null) { v.sel = null; chatHead(); }
+    all.forEach(function (m, i) {
+      var uid = m.user_id || m.sender, mine = same(uid, me()), d = new Date(m.created_at), day = d.toDateString(), p = dec(m.body), newDay = day !== prevDay;
+      if (newDay) { prevDay = day; prevU = null; html += '<div class="mc-day"><span>' + esc(dayLabel(d)) + '</span></div>'; }
+      var showName = isC && !mine && !same(prevU, uid); prevU = uid;
+      html += '<div class="mc-m' + (mine ? ' me' : '') + (showName || (i && !newDay && all[i - 1] && !same(all[i - 1].user_id || all[i - 1].sender, uid)) ? ' gap' : '') + '" data-k="' + i + '">' +
+        (showName ? '<span class="mc-nm" style="color:' + colorFor(uid) + '">' + esc(senderName(uid, m.author)) + (cur.owner_id && uid === cur.owner_id ? '<em>admin</em>' : '') + '</span>' : '') +
+        (p.q ? '<div class="mc-q"><b>' + esc(same(p.q.u, me()) ? 'You' : (p.q.a || 'Student')) + '</b><span>' + esc(p.q.t || '') + '</span></div>' : '') +
+        (m.image_path ? '<img class="mc-img" loading="lazy" src="' + esc(imgUrl(m.image_path)) + '" alt="Shared photo" data-open="' + esc(imgUrl(m.image_path)) + '">' : '') +
+        (p.text ? '<span class="mc-t">' + esc(p.text) + '</span>' : '') + '<span class="mc-tm">' + esc(hhmm(d)) + (mine ? tickSvg(m.pending ? 'pending' : tickState(m, v, rc)) : '') + '</span></div>';
+    });
+    el.innerHTML = all.length ? html : '<div class="mc-nomsg">No messages yet. Say hello \uD83D\uDC4B</div>'; el.dataset.sig = sig; el.dataset.v = String(v.id);
+    if (near || first) el.scrollTop = el.scrollHeight; else el.scrollTop = keep; el.dataset.s = 1;
+  }
+  function paintLocal() { var el = document.getElementById('mc-msgs'); if (!view || !el) return; paint(el, view, view.base || [], view.rc || { read: null, seen: null }); el.scrollTop = el.scrollHeight; }
   async function pull() {
     if (!view) return; var v = view, el = document.getElementById('mc-msgs'); if (!el) return; markRead(v);
+    var cache = !el.dataset.s ? loadMsgCache(v) : null;
+    if (cache) paint(el, v, cache.r, cache.c || { read: null, seen: null });
+    if (!navigator.onLine) {
+      if (el.dataset.s) paint(el, v, v.base || [], v.rc || { read: null, seen: null });
+      else if (outFor(v).length) paint(el, v, [], { read: null, seen: null });
+      else el.innerHTML = '<div class="mc-nomsg">You are offline. Your messages will appear when you are back online.</div>';
+      return;
+    }
     try {
       if (S.people === null && S.err !== 'setup') await loadPeople(true);
       var isC = v.type === 'c', r = await fetchMsgs(isC); if (r.error) throw r.error; if (v !== view) return;
-      var rows = r.data || [], rc = await loadReceipts(v); if (v !== view) return; var sig = rows.map(function (m) { return (m.id || m.created_at) + (mine0(m) ? tickState(m, v, rc).charAt(0) + (rc.read && new Date(rc.read).getTime() >= new Date(m.created_at).getTime() && v.type === 'd' ? 'b' : '') : ''); }).join(',') + '|' + Object.keys(S.nmap || {}).length;
-      if (el.dataset.sig === sig && el.dataset.v === String(v.id)) return;
-      var near = el.scrollHeight - el.scrollTop - el.clientHeight < 90, keep = el.scrollTop, first = !el.dataset.s, cur = isC ? (comm(v.id) || {}) : {}, prevDay = '', prevU = null, html = '';
-      v.rows = rows; if (v.sel != null) { v.sel = null; chatHead(); }
-      rows.forEach(function (m, i) {
-        var uid = m.user_id || m.sender, mine = same(uid, me()), d = new Date(m.created_at), day = d.toDateString(), p = dec(m.body), newDay = day !== prevDay;
-        if (newDay) { prevDay = day; prevU = null; html += '<div class="mc-day"><span>' + esc(dayLabel(d)) + '</span></div>'; }
-        var showName = isC && !mine && !same(prevU, uid); prevU = uid;
-        html += '<div class="mc-m' + (mine ? ' me' : '') + (showName || (i && !newDay && rows[i - 1] && !same(rows[i - 1].user_id || rows[i - 1].sender, uid)) ? ' gap' : '') + '" data-k="' + i + '">' +
-          (showName ? '<span class="mc-nm" style="color:' + colorFor(uid) + '">' + esc(senderName(uid, m.author)) + (cur.owner_id && uid === cur.owner_id ? '<em>admin</em>' : '') + '</span>' : '') +
-          (p.q ? '<div class="mc-q"><b>' + esc(same(p.q.u, me()) ? 'You' : (p.q.a || 'Student')) + '</b><span>' + esc(p.q.t || '') + '</span></div>' : '') +
-          (m.image_path ? '<img class="mc-img" loading="lazy" src="' + esc(imgUrl(m.image_path)) + '" alt="Shared photo" data-open="' + esc(imgUrl(m.image_path)) + '">' : '') +
-          (p.text ? '<span class="mc-t">' + esc(p.text) + '</span>' : '') + '<span class="mc-tm">' + esc(hhmm(d)) + (mine ? tickSvg(tickState(m, v, rc)) : '') + '</span></div>';
-      });
-      el.innerHTML = rows.length ? html : '<div class="mc-nomsg">No messages yet. Say hello \uD83D\uDC4B</div>'; el.dataset.sig = sig; el.dataset.v = String(v.id);
-      if (near || first) el.scrollTop = el.scrollHeight; else el.scrollTop = keep; el.dataset.s = 1;
-    } catch (e) { if (!el.dataset.sig) el.innerHTML = '<div class="mc-nomsg">' + (errKind(e) === 'offline' ? 'No internet connection. Messages load when you are back online.' : 'Could not load messages. Please try again.') + '</div>'; }
+      var rows = r.data || [], rc = await loadReceipts(v); if (v !== view) return;
+      saveMsgCache(v, rows, rc); paint(el, v, rows, rc);
+    } catch (e) { if (!el.dataset.sig && outFor(v).length) paint(el, v, [], { read: null, seen: null }); else if (!el.dataset.sig) el.innerHTML = '<div class="mc-nomsg">' + (errKind(e) === 'offline' ? 'You are offline. Your messages will appear when you are back online.' : 'Could not load messages. Please try again.') + '</div>'; }
   }
   function renderRb() { var b = document.getElementById('mc-rb'); if (!b) return; var r = view && view.reply; if (!r) { b.hidden = true; b.innerHTML = ''; return; } b.hidden = false; b.innerHTML = '<div><b>' + esc(same(r.u, me()) ? 'You' : r.a) + '</b><span>' + esc(r.t) + '</span></div><button data-a="noreply" aria-label="Cancel reply">' + ic('close', 18) + '</button>'; }
   function startReply(k) {
@@ -35043,7 +35166,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   /* ---------- images ---------- */
   function compress(file) { return new Promise(function (res, rej) { var img = new Image(), u = URL.createObjectURL(file); img.onload = function () { var m = 1280, k = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(function (b) { b ? res(b) : rej(new Error('compress')); }, 'image/jpeg', 0.8); }; img.onerror = function () { rej(new Error('image')); }; img.src = u; }); }
   async function sendImage(file) {
-    if (!file || !view || !canPost()) return; if (!/^image\//.test(file.type)) { toast('Please choose an image.'); return; }
+    if (!file || !view || !canPost()) return; if (!navigator.onLine) { toast('You are offline. Photos can only be sent when you have internet.'); return; } if (!/^image\//.test(file.type)) { toast('Please choose an image.'); return; }
     var btn = document.getElementById('mc-imgb'); if (btn) btn.disabled = true;
     try {
       var blob = await compress(file), path = (view.type === 'c' ? 'c' : 'd') + '/' + me() + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
@@ -35116,16 +35239,16 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       if (a === 'delask') { deleteMessage(Number(b.dataset.k)); return; }
       if (a === 'more') { S.sug += 5; updateList(); return; }
       if (a === 'send') {
-        var inp = document.getElementById('mc-in'); if (!inp) return; var t = inp.value.trim(); if (!t || !view || !canPost()) return; inp.value = ''; var body = enc(t);
-        var sr = view.type === 'c' ? await supabase.from('mu_messages').insert([{ community_id: view.id, user_id: me(), author: myName(), body: body }]) : await supabase.from('mu_dms').insert([{ sender: me(), recipient: view.id, body: body }]);
-        if (sr.error) { inp.value = t; throw sr.error; } view.reply = null; renderRb(); pull(); return;
+        var inp = document.getElementById('mc-in'); if (!inp) return; var t = inp.value.trim(); if (!t || !view || !canPost()) return; inp.value = '';
+        queueMsg(view, enc(t)); view.reply = null; renderRb(); paintLocal(); netUi(); flushOutbox(); return;
       }
     } catch (er) { toast(errKind(er) === 'offline' ? 'No internet connection. Check your network and try again.' : /restricted/i.test(String(er && er.message)) ? (loadRestriction().then(function () { if (view) { main.innerHTML = chatShell(); chatHead(); pull(); } }), 'You are restricted from chatting.') : /row-level|policy|permission/i.test(String(er && er.message)) ? 'Not allowed (the chat may be locked, or you are not a member).' : 'Something went wrong. Please try again.'); }
   }
   function switchTab(t) { tab = t; S.q = ''; S.sug = 20; if (view) { view = null; clearInterval(timer); } if (t === 'requests') { markReqSeen(); } draw(); if (t === 'chats' || t === 'find' || t === 'requests') loadPeople(true).then(function () { if (!view && tab === t) draw(); }); }
   async function open(t) {
     if (!me()) { toast('Please sign in to use Community.'); return; }
-    root.classList.add('on'); try { sessionStorage.setItem('mu_cm_open', '1'); } catch (e) {} view = null; clearInterval(timer); S.comms = null; S.people = null; S.fr = null; S.err = ''; S.q = ''; S.sug = 20; tab = (t && /^(chats|groups|find|requests)$/.test(t)) ? t : tab; if (tab === 'requests') markReqSeen(); draw(); ensurePerson(); loadPeople(); markVisited(); loadRestriction();
+    root.classList.add('on'); try { sessionStorage.setItem('mu_cm_open', '1'); } catch (e) {} view = null; clearInterval(timer); S.err = ''; S.q = ''; S.sug = 20; hydrate(); tab = (t && /^(chats|groups|find|requests)$/.test(t)) ? t : tab; if (tab === 'requests') markReqSeen(); draw(); netUi();
+    if (navigator.onLine) { ensurePerson(); loadPeople(true); if (S.comms !== null) loadGroups(); markVisited(); loadRestriction(); flushOutbox(); }
   }
   function banner(on) { var b = document.getElementById('mc-banner'); if (on && !b) { b = document.createElement('div'); b.id = 'mc-banner'; b.textContent = 'You have been invited to a MyUTME community. Log in or create an account and you will join automatically.'; document.body.appendChild(b); } else if (!on && b) b.remove(); }
   function pendingDm() { var id = null; try { id = localStorage.getItem(JD); } catch (e) {} if (!id || !me()) return false; try { localStorage.removeItem(JD); } catch (e) {} root.classList.add('on'); tab = 'chats'; S.fr = null; S.people = null; loadPeople().then(function () { openChat({ type: 'd', id: id }, nameOf(id)); }); return true; }
@@ -35298,7 +35421,10 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       var bm = e.target.closest('.mc-m'); if (bm && !e.target.closest('[data-a]')) { if (Date.now() - swiped < 500) return; select(Number(bm.dataset.k)); return; }
       act(e);
     });
-    window.addEventListener('online', function () { if (root.classList.contains('on') && S.err && S.err !== 'setup') { S.err = ''; S.comms = null; S.people = null; S.fr = null; draw(); } });
+    offEl = document.createElement('div'); offEl.className = 'mc-off'; offEl.hidden = true; offEl.setAttribute('role', 'status'); app.insertBefore(offEl, main);
+    window.addEventListener('online', function () { netUi(); flushOutbox(); beat(); if (root.classList.contains('on')) { S.err = ''; loadPeople(true); if (S.comms !== null || tab === 'groups') loadGroups(); if (view) pull(); } });
+    window.addEventListener('offline', netUi);
+    setInterval(netUi, 1500); setInterval(flushOutbox, 6000); setTimeout(flushOutbox, 2500); document.addEventListener('visibilitychange', function () { if (!document.hidden) flushOutbox(); });
     /* long-press selects, swipe right replies */
     var sb = null, sx = 0, sy = 0, dx = 0, lp = null;
     root.addEventListener('touchstart', function (e) { var bm = e.target.closest('.mc-m'); clearTimeout(lp); if (!bm || e.touches.length !== 1) { sb = null; return; } sb = bm; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; lp = setTimeout(function () { if (sb) { swiped = Date.now(); select(Number(sb.dataset.k)); sb.style.transform = ''; sb = null; } }, 480); }, { passive: true });
@@ -35606,6 +35732,99 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     if (c.cat === 'eng' || c.cat === 'agric' || /^(Pharmacy|Law|Common Law|Civil Law|Islamic Law|Common and Islamic|Public Law|Private|Business Law|Jurisprudence|Architecture|Nursing|Medical Laboratory|Physiotherapy|Radiography|Quantity Surveying|Building|Prosthetics)/.test(n)) return 5;
     return 4;
   }
+  /* ---------- duration, backup courses and universities ---------- */
+  function durHtml(c) {
+    return '<div class="cx-k">⏱ Duration</div><div class="cx-dur"><span class="cx-durb">🎓 <b>' + years(c) + ' years</b><small>in university</small></span></div>';
+  }
+  var UCAT = { h: 'health', e: 'eng', c: 'comp', s: 'sci', a: 'agric', n: 'env', l: 'law', o: 'social', m: 'mgt', d: 'edu', r: 'arts', x: 'media' };
+  var CAT_LET = {}; Object.keys(UCAT).forEach(function (k) { CAT_LET[UCAT[k]] = k; });
+  var UNI_RAW = [
+    'UNILAG|University of Lagos|F|Lagos|hecsnloumdrx', 'UI|University of Ibadan|F|Oyo|hecsanloumdrx', 'UNN|University of Nigeria, Nsukka|F|Enugu|hecsanloumdrx',
+    'ABU|Ahmadu Bello University|F|Kaduna|hecsanloumdrx', 'OAU|Obafemi Awolowo University|F|Osun|hecsanloumdr', 'UNIBEN|University of Benin|F|Edo|hecsanloumdrx',
+    'UNILORIN|University of Ilorin|F|Kwara|hecsanloumdrx', 'UNIPORT|University of Port Harcourt|F|Rivers|hecsanloumdrx', 'UNICAL|University of Calabar|F|Cross River|hecsaloumdrx',
+    'UNIJOS|University of Jos|F|Plateau|hecsanloumdrx', 'BUK|Bayero University Kano|F|Kano|hecsanloumdrx', 'UNIABUJA|University of Abuja|F|FCT|hecsaloumdrx',
+    'UNIZIK|Nnamdi Azikiwe University|F|Anambra|hecsanloumdrx', 'UNIUYO|University of Uyo|F|Akwa Ibom|hecsanloumdrx', 'UNIMAID|University of Maiduguri|F|Borno|hecsanloumdr',
+    'UDUS|Usmanu Danfodiyo University|F|Sokoto|hecsaloumdr', 'FUTA|Federal University of Technology, Akure|F|Ondo|ecsan', 'FUTMINNA|Federal University of Technology, Minna|F|Niger|ecsan',
+    'FUTO|Federal University of Technology, Owerri|F|Imo|hecsan', 'FUNAAB|Federal University of Agriculture, Abeokuta|F|Ogun|ecsan' + 'a', 'MOUAU|Michael Okpara University of Agriculture, Umudike|F|Abia|ecsan' + 'a',
+    'LASU|Lagos State University|S|Lagos|hecsanloumdrx', 'OOU|Olabisi Onabanjo University|S|Ogun|hecsaloumdrx', 'UNIOSUN|Osun State University|S|Osun|hecsaloumdr',
+    'EKSU|Ekiti State University|S|Ekiti|hecsaloumdrx', 'AAUA|Adekunle Ajasin University|S|Ondo|csaloumdr', 'LAUTECH|Ladoke Akintola University of Technology|S|Oyo|hecsam',
+    'DELSU|Delta State University|S|Delta|hecsaloumdrx', 'IMSU|Imo State University|S|Imo|hecsaloumdrx', 'ESUT|Enugu State University of Science and Technology|S|Enugu|hecsanloumd',
+    'COOU|Chukwuemeka Odumegwu Ojukwu University|S|Anambra|hcsaloumdrx', 'ABSU|Abia State University|S|Abia|hcsaloumdrx', 'RSU|Rivers State University|S|Rivers|ecsnloumdrx',
+    'COVENANT|Covenant University|P|Ogun|hecsnloumx', 'BABCOCK|Babcock University|P|Ogun|hecsaloumdrx', 'BOWEN|Bowen University|P|Osun|hecsaloumx',
+    'ABUAD|Afe Babalola University|P|Ekiti|hecsanloum', 'REDEEMERS|Redeemer\'s University|P|Osun|hecsloumx', 'LANDMARK|Landmark University|P|Kwara|aecsm',
+    'NILE|Nile University of Nigeria|P|FCT|ecsloum', 'BAZE|Baze University|P|FCT|hecnloum', 'LEADCITY|Lead City University|P|Oyo|csloumx',
+    'PAU|Pan-Atlantic University|P|Lagos|cmox', 'MADONNA|Madonna University|P|Enugu|hecsloumx'
+  ];
+  var UNIS = UNI_RAW.map(function (l) { var p = l.split('|'); return { k: p[0], n: p[1], t: p[2], s: p[3], c: p[4] }; });
+  /* Specialised courses only some schools run. Everything else falls back to category-level "universities to check". */
+  var UNI_ONLY = {
+    'Medicine and Surgery': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNILORIN,UNIPORT,UNICAL,UNIJOS,BUK,UNIMAID,UDUS,UNIZIK,UNIUYO,LASU,EKSU,LAUTECH,DELSU,IMSU,ESUT,COOU,ABSU,UNIOSUN,OOU,BABCOCK,BOWEN,ABUAD,COVENANT,REDEEMERS,MADONNA',
+    'Dentistry and Dental Surgery': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNIPORT,UNIMAID,ABUAD',
+    'Pharmacy': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNIPORT,UNICAL,UNIJOS,BUK,UNIMAID,UNIUYO,UDUS,UNIZIK,LASU,BABCOCK,BOWEN,ABUAD,MADONNA',
+    'Veterinary Medicine': 'UI,UNN,ABU,UNIMAID,UNIABUJA,UDUS,UNIJOS,FUNAAB,MOUAU',
+    'Architecture': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNILORIN,UNIPORT,UNIJOS,UNIZIK,FUTA,FUTMINNA,FUTO,COVENANT,ABUAD,BAZE',
+    'Petroleum Engineering': 'UI,UNILAG,UNIPORT,UNIBEN,ABU,FUTO,UNIUYO,COVENANT,ABUAD',
+    'Islamic Law': 'ABU,BUK,UDUS,UNILORIN,UNIMAID',
+    'Common and Islamic Law': 'ABU,BUK,UDUS,UNILORIN,UNIMAID'
+  };
+  var UNI_MORE = [["Abubakar Tafawa Balewa University, Bauchi", "F"], ["Federal University Gashua, Yobe", "F"], ["Federal University of Petroleum Resources, Effurun", "F"], ["Federal University, Dutse, Jigawa State", "F"], ["Federal University, Dutsin-Ma, Katsina", "F"], ["Federal University, Kashere, Gombe State", "F"], ["Federal University, Lafia, Nasarawa State", "F"], ["Federal University, Lokoja, Kogi State", "F"], ["Alex Ekwueme University, Ndufu-Alike, Ebonyi State", "F"], ["Federal University, Otuoke, Bayelsa", "F"], ["Federal University, Oye-Ekiti, Ekiti State", "F"], ["Federal University, Wukari, Taraba State", "F"], ["Federal University, Birnin Kebbi", "F"], ["Federal University, Gusau, Zamfara", "F"], ["Modibbo Adama University of Technology, Yola", "F"], ["National Open University of Nigeria, Abuja", "F"], ["Nigeria Police Academy, Wudil", "F"], ["Nigerian Defence Academy, Kaduna", "F"], ["Joseph Sarwuan Tarka University, Makurdi", "F"], ["Nigerian Maritime University, Okerenkoko, Delta State", "F"], ["Air Force Institute of Technology, Kaduna", "F"], ["Nigerian Army University, Biu", "F"], ["Federal University of Health Sciences, Otukpo, Benue State", "F"], ["Federal University of Agriculture, Zuru, Kebbi State", "F"], ["Federal University of Technology, Babura, Jigawa State", "F"], ["Federal University of Technology, Ikot Abasi, Akwa Ibom State", "F"], ["Federal University of Health Sciences, Azare, Bauchi State", "F"], ["Federal University of Health Sciences, Ila Orangun, Osun State", "F"], ["David Nweze Umahi Federal University of Medical Sciences, Uburu", "F"], ["Admiralty University, Ibusa, Delta State", "F"], ["Federal University of Transportation, Daura, Katsina", "F"], ["African Aviation and Aerospace University", "F"], ["National University of Science and Technology, Abuja", "F"], ["Federal University of Agriculture, Bassam-Biri, Bayelsa", "F"], ["Federal University of Health Sciences, Kwale, Delta State", "F"], ["Federal University of Health Sciences, Katsina", "F"], ["Federal University of Agriculture, Mubi", "F"], ["Federal University of Education, Zaria, Kaduna State", "F"], ["Alvan Ikoku Federal University of Education, Owerri, Imo State", "F"], ["Yusuf Maitama Sule Federal University of Education, Kano", "F"], ["Adeyemi Federal University of Education, Ondo", "F"], ["Federal University of Allied Health Sciences, Enugu", "F"], ["Federal University of Medicine and Medical Sciences, Abeokuta", "F"], ["Federal University of Education, Pankshin, Plateau State", "F"], ["Federal University of Education, Kontagora, Niger State", "F"], ["University of Maritime Studies, Oron, Akwa Ibom State", "F"], ["Federal University of Environment and Technology, Tai Town, Ogoniland, Rivers State", "F"], ["Federal University of Applied Sciences, Kachia, Kaduna State", "F"], ["Tai Solarin Federal University of Education, Ijagun, Ijebu Ode", "F"], ["Federal University of Agriculture and Developmental Studies, Iragbuji, Osun State", "F"], ["Federal University of Technology and Environmental Studies, Iyin-Ekiti, Ekiti State", "F"], ["Federal University of Agriculture and Technology, Okeho, Oyo State", "F"], ["Federal University of Health Science and Technology, Tsafe", "F"], ["Federal University of Agriculture and Technology, Obio-Akpa, Akwa Ibom State", "F"], ["Federal University of Science and Technology, Epe", "F"], ["Federal University of Science and Technology, Kabo, Kano", "F"], ["Ambrose Alli University, Ekpoma", "S"], ["Rev. Fr. Moses Orshio Adasu (Formerly Benue State University), Makurdi", "S"], ["Prince Abubakar Audu University Anyigba", "S"], ["Ebonyi State University, Abakaliki", "S"], ["Aliko Dangote University of Science & Technology, Wudil", "S"], ["Niger Delta University Yenagoa", "S"], ["Adamawa State University Mubi", "S"], ["Nasarawa State University Keffi", "S"], ["University of Cross River State, Calabar", "S"], ["Gombe State University, Gombe", "S"], ["Kaduna State University, Kaduna", "S"], ["Ibrahim Badamasi Babangida University, Lapai", "S"], ["Plateau State University Bokkos", "S"], ["Yobe State University, Damaturu", "S"], ["Kebbi State University of Science and Technology, Aliero", "S"], ["Umar Musa Yar'Adua University Katsina", "S"], ["Olusegun Agagu University of Science and Technology, Okitipupa, Ondo", "S"], ["Taraba State University, Jalingo", "S"], ["Kwara State University, Ilorin", "S"], ["Sokoto State University", "S"], ["Akwa Ibom State University, Ikot Akpaden", "S"], ["Ignatius Ajuru University of Education, Rumuolumeni", "S"], ["Bauchi State University, Gadau", "S"], ["Northwest University Kano", "S"], ["First Technical University Ibadan", "S"], ["Sule Lamido University, Kafin Hausa, Jigawa", "S"], ["University of Medical Sciences, Ondo City, Ondo State", "S"], ["Edo State University, Iyamho", "S"], ["Kingsley Ozumba Mbadiwe University Ogboko, Imo State", "S"], ["University of Africa Toru Orua, Bayelsa State", "S"], ["Kashim Ibrahim University, Maiduguri", "S"], ["Moshood Abiola University of Science and Technology Abeokuta", "S"], ["Zamfara State University", "S"], ["Bayelsa Medical University", "S"], ["University of Agriculture and Environmental Sciences Umuagwo, Imo State", "S"], ["Confluence University of Science and Technology Osara, Kogi", "S"], ["Bamidele Olumilua University of Science and Technology Ikere, Ekiti State", "S"], ["University of Delta, Agbor", "S"], ["Delta University of Science and Technology, Ozoro", "S"], ["Dennis Osadebe University, Asaba", "S"], ["Lagos State University of Education, Ijanikin", "S"], ["Lagos State University of Science and Technology Ikorodu", "S"], ["Shehu Shagari University of Education, Sokoto", "S"], ["State University of Medical and Applied Sciences, Igbo-Eno, Enugu", "S"], ["University of Ilesa, Osun State", "S"], ["Emmanuel Alayande University of Education, Oyo", "S"], ["Kogi State University, Kabba", "S"], ["AbdulKadir Kure University, Minna, Niger State", "S"], ["Kwara State University of Education, Ilorin", "S"], ["Abdulsalam Abubakar University of Agriculture and Climate Action, Mokwa, Niger State", "S"], ["Ebonyi State University of ICT, Science and Technology, Oferekpe", "S"], ["Cross River University of Education and Entrepreneurship, Akampa", "S"], ["Benue State University of Agriculture Science and Technology, Ihugh", "S"], ["University of Aeronautics and Aerospace Engineering, Ezza, Ebonyi State", "S"], ["University of Innovation, Science and Technology, Omuma, Imo State", "S"], ["Taraba State University of Tropical Agriculture, Science, Technology and Climate Action, Gembu", "S"], ["Jigawa State University of Medical and Allied Health Sciences, Majia", "S"], ["Achievers University, Owo", "P"], ["Adeleke University, Ede", "P"], ["African University of Science and Technology, Abuja", "P"], ["Ajayi Crowther University, Ibadan", "P"], ["Al-Hikmah University, Ilorin", "P"], ["Al-Qalam University, Katsina", "P"], ["American University of Nigeria, Yola", "P"], ["Augustine University", "P"], ["Bells University of Technology, Otta", "P"], ["Benson Idahosa University, Benin City", "P"], ["Bingham University, New Karu", "P"], ["Caleb University, Lagos", "P"], ["Caritas University, Enugu", "P"], ["Chrisland University", "P"], ["Crawford University, Igbesa", "P"], ["Crescent University", "P"], ["Edwin Clark University, Kaigbodo", "P"], ["Elizade University, Ilara-Mokin", "P"], ["Evangel University, Akaeze", "P"], ["Fountain University, Osogbo", "P"], ["Godfrey Okoye University, Ugwuomu-Nike, Enugu", "P"], ["Gregory University, Uturu", "P"], ["Hallmark University, Ijebi Itele, Ogun", "P"], ["Hezekiah University, Umudi", "P"], ["Igbinedion University, Okada", "P"], ["Joseph Ayo Babalola University, Ikeji-Arakeji", "P"], ["Kings University, Ode Omu", "P"], ["Kwararafa University, Wukari", "P"], ["McPherson University, Seriki Sotayo, Ajebo", "P"], ["Michael & Cecilia Ibru University", "P"], ["Mountain Top University", "P"], ["Novena University, Ogume", "P"], ["Obong University, Obong Ntak", "P"], ["Oduduwa University, Ipetumodu, Osun State", "P"], ["Paul University, Awka, Anambra State", "P"], ["Renaissance University, Enugu", "P"], ["Rhema University, Obeama-Asa, Rivers State", "P"], ["Ritman University, Ikot Ekpene, Akwa Ibom", "P"], ["Salem University, Lokoja", "P"], ["Glorious Vision University, Ogwa, Edo State", "P"], ["Southwestern University, Oku Owa", "P"], ["Summit University, Offa", "P"], ["Tansian University, Umunya", "P"], ["University of Mkar, Mkar", "P"], ["Veritas University, Abuja", "P"], ["Wellspring University, Evbuobanosa, Edo State", "P"], ["Wesley University, Ondo", "P"], ["Western Delta University, Oghara, Delta State", "P"], ["Christopher University, Mowe", "P"], ["Kola Daisi University, Ibadan, Oyo State", "P"], ["Anchor University, Ayobo, Lagos State", "P"], ["Dominican University, Ibadan, Oyo State", "P"], ["Legacy University, Okija, Anambra State", "P"], ["Arthur Jarvis University, Akpoyubo, Cross River State", "P"], ["Ojaja University, Eiyenkorin, Kwara State", "P"], ["Coal City University, Enugu State", "P"], ["Clifford University, Owerrinta, Abia State", "P"], ["Spiritan University, Nneochi, Abia State", "P"], ["Precious Cornerstone University, Oyo", "P"], ["PAMO University of Medical Sciences, Port Harcourt", "P"], ["Atiba University, Oyo", "P"], ["Eko University of Medical and Health Sciences, Ijanikin, Lagos", "P"], ["Skyline University, Kano", "P"], ["Greenfield University, Kaduna", "P"], ["Dominion University, Ibadan, Oyo State", "P"], ["Trinity University, Ogun State", "P"], ["Westland University, Iwo, Osun State", "P"], ["Topfaith University, Mkpatak, Akwa Ibom State", "P"], ["Thomas Adewumi University, Oko-Irese, Kwara State", "P"], ["Maranatha University, Lagos", "P"], ["Ave Maria University, Piyanko, Nasarawa State", "P"], ["Al-Istiqama University, Sumaila, Kano State", "P"], ["Mudiame University, Irrua, Edo State", "P"], ["Havilla University, Nde-Ikom, Cross River State", "P"], ["Claretian University of Nigeria, Nekede, Imo State", "P"], ["Karl-Kumm University, Vom, Plateau State", "P"], ["James Hope University, Lagos", "P"], ["Maryam Abacha American University of Nigeria, Kano State", "P"], ["Capital City University, Kano State", "P"], ["Ahman Pategi University, Kwara State", "P"], ["University of Offa, Kwara State", "P"], ["Mewar International University, Masaka, Nasarawa State", "P"], ["Edusoko University, Bida, Niger State", "P"], ["Philomath University, Kuje, Abuja", "P"], ["Anan University, Kwall, Plateau State", "P"], ["North Eastern University, Gombe", "P"], ["Al-Ansar University, Maiduguri, Borno", "P"], ["Margaret Lawrence University, Umunede, Delta State", "P"], ["Khalifa Isiyaku Rabiu University, Kano", "P"], ["Sports University, Idumuje, Ugboko, Delta State", "P"], ["Baba Ahmed University, Kano State", "P"], ["Saisa University of Medical Sciences and Technology, Sokoto State", "P"], ["Nigerian British University, Asa, Abia State", "P"], ["Peter University, Achina-Onneh, Anambra State", "P"], ["Newgate University, Minna, Niger State", "P"], ["European University of Nigeria, Duboyi, FCT", "P"], ["NorthWest University, Sokoto State", "P"], ["Rayhaan University, Kebbi", "P"], ["Muhammad Kamalud University, Kwara", "P"], ["Sam Maris University, Ondo", "P"], ["Aletheia University, Ago-Iwoye, Ogun State", "P"], ["Lux Mundi University, Umuahia, Abia State", "P"], ["Maduka University, Ekwegbe, Enugu State", "P"], ["PeaceLand University, Enugu State", "P"], ["Amadeus University, Amizi, Abia State", "P"], ["Vision University, Ikogbo, Ogun State", "P"], ["Azman University, Kano State", "P"], ["Huda University, Gusau, Zamfara State", "P"], ["Franco British International University, Kaduna State", "P"], ["Canadian University of Nigeria, Abuja", "P"], ["Gerar University of Medical Science, Imope Ijebu, Ogun State", "P"], ["British Canadian University, Obufu, Cross River State", "P"], ["Hensard University, Toru-Orua, Sagbama, Bayelsa State", "P"], ["Amaj University, Kwali, Abuja", "P"], ["Phoenix University, Agwada, Nasarawa State", "P"], ["Wigwe University, Isiokpo, Rivers State", "P"], ["Hillside University of Science and Technology, Okemisi, Ekiti State", "P"], ["University on the Niger, Umunya, Anambra State", "P"], ["Elrazi Medical University, Yargaya, Kano State", "P"], ["Venite University, Iloro-Ekiti, Ekiti State", "P"], ["Shanahan University, Onitsha, Anambra State", "P"], ["The Duke Medical University, Calabar, Cross River State", "P"], ["Mercy Medical University, Iwo, Ogun State", "P"], ["Cosmopolitan University, Abuja", "P"], ["Miva Open University, Abuja", "P"], ["Iconic Open University, Sokoto State", "P"], ["West Midlands Open University, Ibadan, Oyo State", "P"], ["Al-Muhibbah Open University, Abuja", "P"], ["El-Amin University, Minna, Niger State", "P"], ["College of Petroleum and Energy Studies, Kaduna State", "P"], ["Jewel University, Gombe State", "P"], ["Prime University, Kuje, Abuja", "P"], ["Nigerian University of Technology and Management, Apapa, Lagos State", "P"], ["Al-Bayan University, Ankpa, Kogi State", "P"], ["Lighthouse University, Evbobanosa, Edo State", "P"], ["African University of Economics, Abuja", "P"], ["New City University, Ayetoro, Ogun State", "P"], ["University of Fortune, Igbotako, Ondo State", "P"], ["Eranova University, Abuja", "P"], ["Minaret University, Ikirun, Osun State", "P"], ["Abdulrasaq Abubakar Toyin University, Oke-Ogba, Ganmo, Ilorin, Kwara State", "P"], ["Southern Atlantic University, Uyo, Akwa Ibom State", "P"], ["Lens University, Ilemona, Kwara State", "P"], ["Monarch University, Iyesi-Ota, Ogun State", "P"], ["Tonine Iredia University of Communication, Benin City, Edo State", "P"], ["Isaac Balami University of Aeronautics and Management, Lagos State", "P"], ["Kevin Eze University, Mgbowo, Enugu State", "P"], ["Tazkiyah University, Kaduna State", "P"], ["Leadership University, Abuja", "P"], ["Jimoh Babalola University, Ilorin, Kwara State", "P"], ["Bridget University, Mbaise, Okirika-Nweke, Imo State", "P"], ["Greenland University, Jalingo, Taraba State", "P"], ["JEFAP University, Suleja, Niger State", "P"], ["Azione Verde University, Amaigbo, Imo State", "P"], ["Unique Open University, Ojo, Lagos State", "P"], ["American Open University, Abeokuta, Ogun State", "P"], ["Millenium Crest University, Ikare Akoko, Ondo State", "P"], ["Abdulfattah Durojaiye University, Abeokuta, Ogun State", "P"], ["Euston University, Abakaliki, Ebonyi State", "P"], ["Adeche Momoh University, Igarra, Edo State", "P"], ["Sani Bello University, Kontagora, Niger State", "P"], ["Godday Erewa University, Sapele, Delta State", "P"], ["Owolabi University, Oke Ila Orangun", "P"], ["Regnum Medical University, Anthony, Lagos State", "P"], ["City University, Abuja", "P"], ["Transatlantic University of Medicine and Health Sciences, Umuchukwu, Anambra State", "P"], ["Maria Assumpta University, Owerri, Imo State", "P"], ["High Flyers University, Ikere-Ekiti, Ekiti State", "P"], ["Ummah University of Nigeria, Abuja", "P"], ["Pearl University, Calabar, Cross River State", "P"], ["Omega University, Kaduna", "P"]];
+  var TYPE_L = { F: 'Federal', S: 'State', P: 'Private' };
+  function unisFor(c) {
+    var only = UNI_ONLY[c.n], list;
+    if (only) { var ks = only.split(','); list = UNIS.filter(function (u) { return ks.indexOf(u.k) >= 0; }); return { list: list, exact: true }; }
+    var L = CAT_LET[c.cat]; list = UNIS.filter(function (u) { return u.c.indexOf(L) >= 0; });
+    return { list: list, exact: false };
+  }
+  function uniHtml(c) {
+    var r = unisFor(c), all = r.list, cnt = { F: 0, S: 0, P: 0 }; all.forEach(function (u) { cnt[u.t]++; });
+    if (!all.length) return '';
+    var f = st.uf !== 'all' && cnt[st.uf] ? st.uf : 'all', shown = f === 'all' ? all : all.filter(function (u) { return u.t === f; }), lim = st.uall ? shown.length : 6;
+    var tabs = [['all', 'All ' + all.length]].concat(['F', 'S', 'P'].filter(function (t) { return cnt[t]; }).map(function (t) { return [t, TYPE_L[t] + ' ' + cnt[t]]; }));
+    var h = '<div class="cx-k">🏫 ' + (r.exact ? 'Universities offering this' : 'Universities to check') + '</div>' +
+      '<p class="cx-sm">' + (r.exact ? 'Well-known schools that run this course. The list is not complete, so also check the JAMB brochure.' : 'Well-known schools that usually run ' + esc(c.cl) + ' programmes. We have not confirmed that each one offers ' + esc(c.n) + ', so check the JAMB brochure.') + '</p>' +
+      '<div class="cx-uf">' + tabs.map(function (a) { return '<button type="button" class="' + (f === a[0] ? 'on' : '') + '" data-cx="uf" data-t="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
+    shown.slice(0, lim).forEach(function (u) { h += '<div class="cx-uni"><div><b>' + esc(u.n) + '</b><span>📍 ' + esc(u.s === 'FCT' ? 'FCT, Abuja' : u.s + ' State') + '</span></div><i class="' + u.t + '">' + TYPE_L[u.t] + '</i></div>'; });
+    if (shown.length > 6) h += '<button type="button" class="cx-link" data-cx="uall">' + (st.uall ? 'Show less ▲' : 'Show all ' + shown.length + ' ▼') + '</button>';
+    var mo = UNI_MORE.filter(function (u) { return f === 'all' || u[1] === f; });
+    if (mo.length) {
+      h += '<button type="button" class="cx-more-btn" data-cx="umore">' + (st.umore ? '▲ Hide other universities' : '➕ More NUC-approved universities (' + mo.length + ')') + '</button>';
+      if (st.umore) {
+        h += '<p class="cx-sm">These are approved by NUC, but we have not confirmed which courses each one runs. Check the school admission page or the JAMB brochure for ' + esc(c.n) + '.</p>';
+        mo.slice(0, st.ulim).forEach(function (u) { h += '<div class="cx-uni"><div><b>' + esc(u[0]) + '</b></div><i class="' + u[1] + '">' + TYPE_L[u[1]] + '</i></div>'; });
+        if (mo.length > st.ulim) h += '<button type="button" class="cx-link" data-cx="ulim">Show 30 more (' + (mo.length - st.ulim) + ' left) ▼</button>';
+      }
+    }
+    return h;
+  }
+  function backups(c) {
+    var idx = COURSES.indexOf(c), prim = slots(c.combo).map(function (o) { return o[0]; }), hard = c.c >= 5, out = [];
+    COURSES.forEach(function (d, j) {
+      if (j === idx) return;
+      if (d.cat === 'edu' && c.cat !== 'edu') return;
+      var ft = fit(d, prim); if (ft.f < 0.66) return;
+      if (hard && d.c >= c.c) return;
+      var gap = hard ? Math.abs(c.c - d.c - 1) * 0.8 : Math.abs(c.c - d.c) * 0.5;
+      var twin = d.nt.some(function (w) { return GEN.indexOf(w) < 0 && c.nt.indexOf(w) >= 0; }) ? 3.5 : 0; /* near-duplicates like Civil Law vs Law are not real backups */
+      out.push({ j: j, ft: ft, twin: twin > 0, sc: (d.cat === c.cat ? 5 : 0) + d.d * 0.3 + d.p * 0.2 + (ft.f === 1 ? 2 : 0) - gap - twin });
+    });
+    out.sort(function (a, b) { return b.sc - a.sc; });
+    var real = out.filter(function (o) { return !o.twin; });
+    return { hard: hard, list: (real.length >= 2 ? real : out).slice(0, 4) };
+  }
+  function bkHtml(c) {
+    var b = backups(c); if (!b.list.length) return '';
+    var h = '<div class="cx-k">🔁 ' + (b.hard ? 'Backup courses' : 'Similar courses') + '</div><p class="cx-sm">' + (b.hard ? 'This course is competitive. These need similar subjects and are usually easier to get into. Tap one to open it.' : 'You can also study these with similar subjects. Tap one to open it.') + '</p><div class="cx-bk">';
+    b.list.forEach(function (o) { var d = COURSES[o.j]; h += '<button type="button" class="cx-bkb" data-cx="bk" data-i="' + o.j + '"><b>' + esc(d.n) + '</b><span>' + (o.ft.f === 1 ? '✅ Same subjects' : '🔄 Also needs ' + esc(o.ft.miss.join(', '))) + '</span><em>Competition: ' + lbl(d.c) + '</em></button>'; });
+    return h + '</div>';
+  }
+  function openCard(root, i) {
+    st.open = i; st.uf = 'all'; st.uall = false; st.umore = false; st.ulim = 30; st.q = ''; st.cat = 'all'; st.tab = 'browse'; st.show = Math.max(st.show, COURSES.length);
+    var inp = root.querySelector('#cx-q'); if (inp) inp.value = '';
+    root.querySelectorAll('.cx-tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === 'browse'); });
+    root.querySelectorAll('#cx-cats button').forEach(function (x) { x.classList.toggle('on', x.dataset.c === 'all'); });
+    refresh(root);
+    var el = root.querySelector('.cx-card[data-i="' + i + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   function slots(combo) { return combo.split(',').map(function (g) { return g.split('/'); }); }
   function comboChips(combo) {
     var h = '<span class="cx-chip cx-fix">Use of English</span>';
@@ -35729,14 +35948,16 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     var h = lead + '<div class="cx-ct"><b>' + esc(c.n) + '</b><span>' + c.ce + ' ' + esc(c.cl) + '</span></div><p>' + esc(c.about) + '</p>' +
       '<div class="cx-k">📘 UTME subjects</div><div class="cx-chips">' + comboChips(c.combo) + '</div>' +
       '<div class="cx-k">📝 O\'Level</div><p>Usually five credits including English and Mathematics, plus subjects related to the course. ' + esc(c.note) + '</p>' +
-      '<div class="cx-k">🎓 Duration</div><p>About ' + years(c) + ' years.</p>' +
+      '<div class="cx-k">⏱ Duration</div><p>' + years(c) + ' years in university.</p>' +
       '<div class="cx-k">🎯 Cut-off</div><p>' + esc(cutBand(c)) + '</p>' +
       '<div class="cx-bars"><div><span>Competition</span><i><u style="width:' + (c.c / 9 * 100) + '%"></u></i><b>' + lbl(c.c) + '</b></div><div><span>Pay</span><i><u style="width:' + (c.p / 9 * 100) + '%"></u></i><b>' + lbl(c.p) + '</b></div><div><span>Job demand</span><i><u style="width:' + (c.d / 9 * 100) + '%"></u></i><b>' + lbl(c.d) + '</b></div></div>' +
       '<div class="cx-k">🏅 Ranking</div><p>#' + c.crk + ' of ' + CAT_COUNT[c.cat] + ' in ' + esc(c.cl) + ' · #' + c.rk + ' of ' + COURSES.length + ' overall</p>';
     if (c.careers) h += '<div class="cx-k">💼 Careers</div><p>' + esc(c.careers) + '</p>';
+    var bk = backups(c);
+    if (bk.list.length) h += '<div class="cx-k">🔁 ' + (bk.hard ? 'Backup courses' : 'Similar courses') + '</div><p>' + bk.list.map(function (o) { return esc(COURSES[o.j].n); }).join(', ') + '.</p>';
     h += '<p class="cx-warn">Requirements differ by university. Confirm in the JAMB brochure or the school\'s admission page.</p>';
-    var sim = ranked(c.cat, 'ov').filter(function (x) { return x !== i; }).slice(0, 4);
-    return R(h, [Q('Similar courses', { t: 'list', ids: sim, title: 'Courses similar to ' + c.n }), Q('Top in ' + c.cl, { t: 'rank', cat: c.cat, lens: 'ov' }), Q('💬 Talk to a Consultant (free)', { t: 'wa', course: c.n }), Q('Another course', { t: 'prompt' })]);
+    var sim = bk.list.length ? bk.list.map(function (o) { return o.j; }) : ranked(c.cat, 'ov').filter(function (x) { return x !== i; }).slice(0, 4);
+    return R(h, [Q(bk.list.length && bk.hard ? '🔁 Backup courses' : 'Similar courses', { t: 'list', ids: sim, title: (bk.list.length && bk.hard ? 'Backup courses for ' : 'Courses similar to ') + c.n }), Q('Top in ' + c.cl, { t: 'rank', cat: c.cat, lens: 'ov' }), Q('💬 Talk to a Consultant (free)', { t: 'wa', course: c.n }), Q('Another course', { t: 'prompt' })]);
   }
   function rankAnswer(cat, lens, n) {
     n = n || 8; var ids = ranked(cat, lens), top = ids.slice(0, n), scope = cat && cat !== 'all' ? CAT_NAME[cat] : 'all courses';
@@ -35829,6 +36050,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   var FAQ = [
     [/(change|switch|wrong|correct(ion)?)\b.*\b(course|institution|school)|\b(course|school)\b.*\b(change|switch)/, 'You can usually change your course or institution through JAMB\'s correction or change-of-course service while it is open. Watch JAMB\'s official announcements and use only the official JAMB portal.'],
     [/cut ?off|pass mark|what score|jamb score|utme score|score should|good score|aggregate/, 'Cut-off marks are set by each university and change every year. JAMB sets only a national minimum. Competitive courses (Medicine, Pharmacy, Law, Nursing, Engineering) need much higher scores. Open any course and look at the Cut-off section for a rough guide, then check your school\'s admission page.'],
+    [/universit|which schools?|where (can|do) i (study|read)|institutions?/, 'Open any course in Browse and scroll down to the Universities section. It lists well-known federal, state and private schools you can filter by type. It is a guide, so always confirm that a school offers your exact course in the JAMB brochure.'],
     [/post ?utme|post ?jamb|screening/, 'Post-UTME is the extra screening some schools run after JAMB. Many use your UTME score plus O\'Level results (and sometimes a test or interview) to calculate your admission aggregate. Check each school\'s portal for its format.'],
     [/o ?level|waec|neco|credit|result/, 'Most courses ask for at least five credits (C6 or better) including English and Mathematics, plus subjects related to the course. Some schools allow two sittings. Open a course to see the usual O\'Level note for it, then confirm with the school.'],
     [/direct entry|a ?level|\bnd\b|\bhnd\b|\bnce\b|ijmb|jupeb/, 'Direct Entry lets you join 200 level if you already hold a qualification like IJMB, JUPEB, ND, HND or NCE. It has its own subject rules, so check the school\'s direct entry requirements.'],
@@ -35881,7 +36103,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     if (p.t === 'prompt') return R('Type a course name, your subjects, or something you enjoy, and I will answer right away.', MENU());
     return null;
   }
-  var st = { q: '', cat: 'all', open: -1, show: 40, tab: 'browse', lens: 'ov', rshow: 15 };
+  var st = { q: '', cat: 'all', open: -1, uf: 'all', uall: false, umore: false, ulim: 30, show: 40, tab: 'browse', lens: 'ov', rshow: 15 };
   function waLink(msg) { return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg); }
   function goAdmin(c) {
     var q = st.q.trim(), msg = c ? 'Hello, I want to study ' + c.n + '. Please advise me on the JAMB subject combination and requirements.' : (q ? 'Hello, I could not find "' + q + '" in the MyUTME courses list. Please advise me on the JAMB subject combination.' : 'Hello, I need free educational consulting on choosing a course and JAMB subject combination.');
@@ -35895,19 +36117,19 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     return '<div class="cx-more"><p>' + esc(c.about) + '</p>' +
       '<div class="cx-k">📘 UTME subjects</div><p>' + esc(comboText(c.combo)) + '.</p>' +
       '<div class="cx-k">📝 O\'Level</div><p>Usually five credits including English and Mathematics, plus subjects related to the course. ' + esc(c.note) + '</p>' +
-      '<div class="cx-k">🎓 Duration</div><p>About ' + years(c) + ' years.</p>' +
+      durHtml(c) +
       '<div class="cx-k">🎯 Cut-off (guide)</div><p>' + esc(cutBand(c)) + '</p>' +
       '<div class="cx-bars"><div><span>Competition</span><i><u style="width:' + (c.c / 9 * 100) + '%"></u></i><b>' + lbl(c.c) + '</b></div><div><span>Pay</span><i><u style="width:' + (c.p / 9 * 100) + '%"></u></i><b>' + lbl(c.p) + '</b></div><div><span>Job demand</span><i><u style="width:' + (c.d / 9 * 100) + '%"></u></i><b>' + lbl(c.d) + '</b></div></div>' +
       '<div class="cx-k">🏅 Ranking</div><p>#' + c.crk + ' of ' + CAT_COUNT[c.cat] + ' in ' + esc(c.cl) + ' · #' + c.rk + ' of ' + COURSES.length + ' overall</p>' +
       (c.careers ? '<div class="cx-k">💼 Careers</div><p>' + esc(c.careers) + '</p>' : '') +
-      '<p class="cx-warn">Requirements can differ by university. Always confirm in the JAMB brochure or the school\'s admission page.</p>' +
+      bkHtml(c) + uniHtml(c) + '<p class="cx-warn">Requirements can differ by university. Always confirm in the JAMB brochure or the school\'s admission page.</p>' +
       '<div class="cx-acts"><button data-cx="adv" data-i="' + i + '">✨ Ask Advisor</button><button data-cx="admin" data-i="' + i + '" class="wa">💬 Talk to a Consultant (free)</button></div></div>';
   }
   function cardHtml(i, rankNo, lens) {
     var c = COURSES[i], on = st.open === i;
     return '<div class="cx-card' + (on ? ' on' : '') + '" data-i="' + i + '"><div class="cx-top">' + (rankNo ? '<span class="cx-rk">' + rankNo + '</span>' : '') + '<b>' + esc(c.n) + '</b><span class="cx-cat">' + c.ce + ' ' + esc(c.cl) + '</span></div>' +
       (rankNo ? '<div class="cx-stat">' + 'Score ' + sc10(c) + ' out of 10</div>' : '') +
-      '<div class="cx-chips">' + comboChips(c.combo) + '</div>' + (on ? detailHtml(c) : '') + '<div class="cx-tap">' + (on ? '▲ Hide details' : '👆 Tap to see full details') + '</div></div>';
+      '<div class="cx-chips">' + comboChips(c.combo) + '<span class="cx-chip cx-dur-c">⏱ ' + years(c) + ' yrs</span></div>' + (on ? detailHtml(c) : '') + '<div class="cx-tap">' + (on ? '▲ Hide details' : '👆 Tap to see full details') + '</div></div>';
   }
   function search() {
     var t = prep(st.q), toks = t ? t.split(' ').filter(function (w) { return w && STOP.indexOf(w) < 0; }) : [], out = [];
@@ -35998,7 +36220,14 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       '#cxa-qr{display:flex;gap:7px;overflow-x:auto;padding:8px 12px;background:#F6F9F5;border-top:1px solid #E8EEE7;scrollbar-width:none;flex-wrap:nowrap}#cxa-qr::-webkit-scrollbar{display:none}#cxa-qr:empty{display:none}',
       '#cxa-qr button{flex:none;border:1.5px solid #0B6B45;background:#fff;color:#0B6B45;border-radius:999px;padding:8px 12px;font:700 12.5px system-ui;white-space:nowrap;cursor:pointer}#cxa-qr button.sel{background:#0B6B45;color:#fff}#cxa-qr button.go{background:#10241A;border-color:#10241A;color:#fff}',
       '.cxa-in{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #E8EEE7;background:#fff}.cxa-in input{flex:1;min-width:0;height:44px;border:1.5px solid #D4DCD3;border-radius:14px;padding:0 12px;font:16px system-ui;outline:0}.cxa-in input:focus{border-color:#0B6B45}.cxa-in button{width:46px;height:44px;border:0;border-radius:14px;background:#0B6B45;color:#fff;font-size:18px;cursor:pointer}'
-    ].join('');
+    ].concat([
+      '.cx-card{scroll-margin-top:72px}.cx-sm{font-size:11.5px;color:#5B6B61;margin:2px 0 6px!important;line-height:1.45}',
+      '.cx-dur{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.cx-durb{flex:1;min-width:130px;background:#F1F5F0;border-radius:12px;padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:1px}.cx-durb b{font-size:15px}.cx-durb small{font-size:11px;color:#5B6B61}',
+      '.cx-chip.cx-dur-c{background:#EAF5EE;color:#0B6B45}',
+      '.cx-bk{display:flex;flex-direction:column;gap:7px}.cx-bkb{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;text-align:left;width:100%;border:1.5px solid #CFE3D6;background:#F6FBF7;border-radius:12px;padding:9px 11px;cursor:pointer;font:inherit;color:#10241A}.cx-bkb b{flex:1 1 100%;font-size:13.5px}.cx-bkb span{font-size:11.5px;font-weight:700;color:#0B6B45}.cx-bkb em{font-style:normal;font-size:11.5px;color:#7A6A2B;font-weight:700}',
+      '.cx-uf{display:flex;gap:6px;overflow-x:auto;margin:4px 0 8px;scrollbar-width:none}.cx-uf::-webkit-scrollbar{display:none}.cx-uf button{flex:none;border:1.5px solid #D4DCD3;background:#fff;color:#10241A;border-radius:999px;padding:6px 11px;font:700 12px system-ui;cursor:pointer}.cx-uf button.on{background:#0B6B45;border-color:#0B6B45;color:#fff}',
+      '.cx-uni{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:0 0 6px;background:#F3F8F3;border:1px solid #E1E8E0;border-radius:12px}.cx-uni div{flex:1;min-width:0}.cx-uni b{display:block;font-size:13px}.cx-uni span{font-size:11.5px;color:#5B6B61}.cx-uni i{font-style:normal;flex:none;font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;background:#E5EEFB;color:#1D4E9E}.cx-uni i.S{background:#FFF1DC;color:#8A4B00}.cx-uni i.P{background:#F0E8FA;color:#5B2F91}'
+    ]).join('');
     document.head.appendChild(s);
   }
 
@@ -36065,11 +36294,16 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
         if (a === 'admin') { goAdmin(i >= 0 ? COURSES[i] : null); return; }
         if (a === 'more') { st.show += 40; refresh(root); return; }
         if (a === 'rmore') { st.rshow += 15; refresh(root); return; }
+        if (a === 'uf') { st.uf = b.dataset.t; st.uall = false; st.ulim = 30; refresh(root); return; }
+        if (a === 'umore') { st.umore = !st.umore; st.ulim = 30; refresh(root); return; }
+        if (a === 'ulim') { st.ulim += 30; refresh(root); return; }
+        if (a === 'uall') { st.uall = !st.uall; refresh(root); return; }
+        if (a === 'bk') { openCard(root, i); return; }
         if (a === 'tab') { st.tab = b.dataset.t; st.open = -1; root.querySelectorAll('.cx-tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === st.tab); }); refresh(root); return; }
         if (a === 'lens') { st.lens = b.dataset.l; st.rshow = 15; st.open = -1; refresh(root); return; }
         if (a === 'cat') { st.cat = b.dataset.c; st.open = -1; st.show = 40; st.rshow = 15; if (b.closest('#cx-list')) { st.tab = 'rank'; root.querySelectorAll('.cx-tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === st.tab); }); } root.querySelectorAll('#cx-cats button').forEach(function (x) { x.classList.toggle('on', x.dataset.c === st.cat); }); refresh(root); window.scrollTo(0, 0); return; }
       }
-      var cd = e.target.closest('.cx-card'); if (cd && !e.target.closest('button')) { var k = Number(cd.dataset.i); st.open = st.open === k ? -1 : k; refresh(root); }
+      var cd = e.target.closest('.cx-card'); if (cd && !e.target.closest('button') && !e.target.closest('.cx-more')) { var k = Number(cd.dataset.i); st.open = st.open === k ? -1 : k; st.uf = 'all'; st.uall = false; st.umore = false; st.ulim = 30; refresh(root); }
     });
   }
   function mount() {
