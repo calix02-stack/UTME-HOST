@@ -14166,6 +14166,7 @@ function renderMockExamPicker() {
                 card += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:13px"><span>' + esc(mockSubjectName(sid)) + '</span>' +
                     (rel ? '<b style="color:var(--green)">' + rec.scores[sid] + ' / 100</b>' : '<span style="color:var(--muted);font-size:11.5px">✓ Submitted</span>') + '</div>';
                 card += mockReviewRowHtml(rec, sid, st);
+                if (mockCanSwitch(ex, rec)) card += '<div style="background:#FFF7DA;border-radius:12px;padding:10px 12px;margin:6px 0"><p style="font-size:12px;color:#5C4A00;margin:0 0 8px;line-height:1.45">Picked the wrong subject? You can switch <b>once</b> today. Your first attempt is saved aside, not deleted, and your new attempt is the one that counts.</p><button type="button" class="btn btn-green" style="width:100%;padding:10px;font-size:13px" data-action="mock-switch-subject" data-exam="' + esc(ex.id) + '">Switch subject</button></div>';
             } else if (st === 'open' && !mockAllowsFree(ex) && !isPaidUser()) {
                 card += '<button class="btn btn-gold" style="width:100%;padding:12px;margin-top:6px" data-action="mock-activate-go">🔒 Activate to take ' + esc(ex.topics && ex.topics.length ? 'this Mock' : mockSubjectName(sid)) + '</button>';
             } else if (st === 'open') {
@@ -24511,6 +24512,22 @@ function mockTaken(rec, sid, ex) {
     var saved = rec.examIds && rec.examIds[sid];
     return !saved || saved === ex.id;
 }
+// One-time "I picked the wrong subject" switch. Only on weekdays where the student picks ONE of two subjects,
+// only while that Mock is open, only once per day, and only if less than half of the questions were answered.
+// The old attempt is NOT deleted: a full copy is kept in the archive below.
+var MOCK_SWITCH_MAX_PCT = 0.5;
+function mockSwitchFlagKey(wk) { return 'mockSwitched_' + (state.authUser ? state.authUser.id : 'guest') + '_' + wk; }
+function mockSwitchArchiveKey() { return 'mockSwitchArchive_' + (state.authUser ? state.authUser.id : 'guest'); }
+function mockCanSwitch(ex, rec) {
+    try {
+        if (!state.authUser || !ex || !rec || !rec.scores) return false;
+        if (ex.full || !ex.auto || mockDaySiblings(ex).length < 2 || mockExamStatus(ex) !== 'open') return false;
+        if (Object.keys(rec.scores).length !== 1) return false;
+        if (storage.get(mockSwitchFlagKey(mockExamWeek(ex))) === '1') return false;
+        if (!(rec.questions > 0) || typeof rec.answered !== 'number') return false;
+        return (rec.answered / rec.questions) < MOCK_SWITCH_MAX_PCT;
+    } catch (e) { return false; }
+}
 function adminResetMyAttempt(exId) {
     var ex = mockReadList('adminMocks').find(function(x) { return x.id === exId; }) || mockExamById(exId);
     if (!ex || !state.authUser) return;
@@ -29880,6 +29897,25 @@ document.addEventListener('click', function(e) {
         state.view = 'mockexam';
         try { clearSessionSnapshot(); } catch (e) {}
         showToast('Cancelled. Choose your subject again.', '');
+        render();
+        return;
+    }
+    if (action === 'mock-switch-subject') {
+        const __sx = mockExamById(el.getAttribute('data-exam'));
+        if (!__sx || !state.authUser) return;
+        const __swk = mockExamWeek(__sx), __sall = fridayRecords(), __sr = __sall.find(function(r) { return r.week === __swk; });
+        if (!mockCanSwitch(__sx, __sr)) { showToast('This attempt cannot be switched (it was mostly completed, or you already switched today).', 'error'); render(); return; }
+        if (!window.confirm('Switch subject? Your first attempt is saved aside (not deleted) and you will be able to pick again. You can only do this once today.')) return;
+        try {
+            let arch = []; try { arch = JSON.parse(storage.get(mockSwitchArchiveKey()) || '[]') || []; } catch (e) {}
+            arch.push({ at: new Date().toISOString(), week: __swk, exam: __sx.id, record: __sr });
+            storage.set(mockSwitchArchiveKey(), JSON.stringify(arch.slice(-30)));
+            storage.set(mockSwitchFlagKey(__swk), '1');
+        } catch (e) { showToast('Could not save your first attempt aside, so nothing was changed.', 'error'); return; }
+        Object.keys(__sr.scores || {}).forEach(function(sid) { try { storage.remove(mockReviewKey(state.authUser.id, __swk, sid)); } catch (e) {} });
+        try { storage.set(fridayStoreKey(), JSON.stringify(__sall.filter(function(r) { return r.week !== __swk; }))); } catch (e) {}
+        try { backupMarkDirty(); } catch (e) {}
+        showToast('Done. Pick your subject again.', '');
         render();
         return;
     }
