@@ -12819,6 +12819,16 @@ async function mockApplyResets() {
             });
         });
         try { storage.set(fridayStoreKey(), JSON.stringify(recs)); } catch (e) {}
+        // Also unlock the subject choice, so she can register NEW subjects (not just redo the old ones).
+        try {
+            var __del = [];
+            for (var k = 0; k < localStorage.length; k++) {
+                var kn = localStorage.key(k) || '';
+                if (kn.indexOf('mockFullPick_' + uid + '_') === 0 || kn.indexOf('mockSwitched_' + uid + '_') === 0) __del.push(kn);
+            }
+            __del.forEach(function(kn) { storage.remove(kn); });
+            state.mockSelectedSubjects = [];
+        } catch (e) {}
         try { backupMarkDirty(); } catch (e) {}
         for (var i = 0; i < res.data.length; i++) {
             await supabase.from('mock_resets').update({ applied: true, applied_at: new Date().toISOString() }).eq('id', res.data[i].id);
@@ -14124,12 +14134,13 @@ function mockResetCardHtml() {
         if (fresh) {
             return '<div class="card" style="border:1.5px solid var(--green);background:color-mix(in srgb,var(--green) 10%,var(--card-bg));margin-bottom:12px">' +
                 '<p style="font-size:14px;font-weight:800;margin:0 0 4px;color:var(--green)">\u2705 Your exam was reset</p>' +
-                '<p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.5">Your earlier attempt has been cancelled. You can start the exam again from the beginning.</p>' +
-                '<button class="btn btn-green" style="width:100%;padding:10px;font-size:13px" data-action="mock-reset-dismiss">Got it, retake now</button></div>';
+                '<p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.5">Your earlier attempt has been cancelled. Choose your subjects again, then start the exam from the beginning.</p>' +
+                '<button class="btn btn-green" style="width:100%;padding:10px;font-size:13px" data-action="mock-reset-dismiss">Got it, choose subjects</button></div>';
         }
-        return '<div style="display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,var(--green) 8%,var(--card-bg));border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px">' +
-            '<span style="font-size:18px;line-height:1.2">\uD83D\uDD04</span>' +
-            '<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.5"><b style="color:var(--ink)">Had a problem during your exam?</b> Message support and your attempt can be cancelled so you can retake it.</p></div>';
+        return '<div style="background:color-mix(in srgb,var(--green) 8%,var(--card-bg));border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px">' +
+            '<p style="font-size:13px;font-weight:800;margin:0 0 4px;color:var(--ink)">\uD83D\uDD04 Chose the wrong subjects, or something went wrong?</p>' +
+            '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">If you picked the wrong subject combination or had any similar problem, do not retake on your own. Send a message to the admin directly. Your attempt will be cancelled so you can retake the exam.</p>' +
+            '<button class="btn btn-outline" style="width:100%;padding:9px;font-size:12.5px" data-action="set-view" data-view="support">\uD83D\uDCAC Message admin</button></div>';
     } catch (e) { return ''; }
 }
 function renderMockExamPicker() {
