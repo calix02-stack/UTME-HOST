@@ -14153,9 +14153,14 @@ function renderMockExamPicker() {
             card += '<div style="padding:9px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)">🔒 You chose ' + esc(mockSubjectName(__picked)) + ' for today, so this one is closed for you.</div>';
             __subsList = [];
         }
+        let __emptyShown = false;
         __subsList.forEach(function(sid) {
             const taken = mockTaken(rec, sid, ex);
             if (taken) {
+                if (!__emptyShown && st === 'open' && rec && rec.answered === 0) {
+                    __emptyShown = true;
+                    card += '<div style="background:#FFF7DA;border-radius:12px;padding:10px 12px;margin:6px 0"><p style="font-size:12px;color:#5C4A00;margin:0 0 8px;line-height:1.45">You did not answer any question in this attempt. If it was a mistake (for example the wrong subject), you can start again. Nothing else is deleted.</p><button type="button" class="btn btn-green" style="width:100%;padding:10px;font-size:13px" data-action="mock-reset-empty" data-exam="' + esc(ex.id) + '">Start again</button></div>';
+                }
                 const rel = fridayReleased(rec);
                 if (rel) anyReleased = rec;
                 card += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:13px"><span>' + esc(mockSubjectName(sid)) + '</span>' +
@@ -24686,6 +24691,8 @@ function renderMockExam() {
         '<div class="exam-shell">' +
         '<div class="exam-shell-scroll">' +
         renderExamTimeLeftCard(state.mockTimeLeft) +
+        ((state.mockExamSource === 'friday' && answeredCount === 0 && ((state.mockTotalSeconds || 0) - (state.mockTimeLeft || 0)) <= 180)
+            ? '<button type="button" class="btn btn-outline" data-action="mock-change-subject" style="width:100%;margin:0 0 10px;padding:9px;font-size:12.5px">↩ Picked the wrong subject? Change it</button>' : '') +
         renderExamIconRow({
             calcEnabled: calcEnabled,
             hasPassage: hasPassage,
@@ -29860,6 +29867,36 @@ document.addEventListener('click', function(e) {
         return;
     }
 
+    if (action === 'mock-change-subject') {
+        const __ans = (state.mockAnswers || []).filter(function(a) { return a !== null && a !== undefined; }).length;
+        if (__ans !== 0 || state.mockExamSource !== 'friday' || ((state.mockTotalSeconds || 0) - (state.mockTimeLeft || 0)) > 180) { showToast('You can only change the subject in the first 3 minutes, before answering anything.', 'error'); render(); return; }
+        if (!window.confirm('Change subject? This attempt will be cancelled and nothing will be saved. You can then pick again.')) return;
+        const __cx = mockExamById(state.mockExamRef);
+        if (__cx && __cx.full) { try { storage.remove(mockFullPickKey(__cx) + '_lock'); } catch (e) {} }
+        if (state.mockTimer) { clearInterval(state.mockTimer); state.mockTimer = null; }
+        state.mockQuestions = []; state.mockAnswers = []; state.mockIndex = 0; state.mockFinished = false; state.mockSubmitted = false;
+        state.mockWaitingForResults = false; state.mockResultReleased = false; state.mockSubjectQuestions = {}; state.mockSubjectOrder = []; state.mockCurrentSubject = null;
+        state.engMockPassage = null; state.engMockHasPassage = false; state.engMockPassageRead = false; state.engMockPassageId = null;
+        state.view = 'mockexam';
+        try { clearSessionSnapshot(); } catch (e) {}
+        showToast('Cancelled. Choose your subject again.', '');
+        render();
+        return;
+    }
+    if (action === 'mock-reset-empty') {
+        const __rx = mockExamById(el.getAttribute('data-exam'));
+        if (!__rx || !state.authUser) return;
+        const __wk = mockExamWeek(__rx), __all = fridayRecords();
+        const __r = __all.find(function(r) { return r.week === __wk; });
+        if (!__r || __r.answered !== 0) { showToast('This attempt has answers, so it cannot be reset.', 'error'); return; }
+        __rx.subs.forEach(function(sid) { try { storage.remove(mockReviewKey(state.authUser.id, __wk, sid)); } catch (e) {} });
+        if (__rx.full) { try { storage.remove(mockFullPickKey(__rx) + '_lock'); } catch (e) {} }
+        try { storage.set(fridayStoreKey(), JSON.stringify(__all.filter(function(r) { return r.week !== __wk; }))); } catch (e) {}
+        try { backupMarkDirty(); } catch (e) {}
+        showToast('Done. You can start again.', '');
+        render();
+        return;
+    }
     if (action === 'mock-exit') {
         if (state.mockTimer) { clearInterval(state.mockTimer);
             state.mockTimer = null; }
