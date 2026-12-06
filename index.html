@@ -12796,10 +12796,49 @@ function resetUserScopedChatState() {
     state.adminSupportMessages = [];
 }
 
+// ============================================================
+//  ADMIN MOCK RESET (v2) — cancel a student's mock so she can retake.
+//  Admin runs in Supabase:  select admin_reset_mock('USER-ID', '2026-12-04');
+//  Her app checks `mock_resets`, wipes the local attempt, marks it applied.
+// ============================================================
+var __mockResetBusy = false;
+async function mockApplyResets() {
+    if (__mockResetBusy || !state.authUser || !isOnline()) return;
+    __mockResetBusy = true;
+    try {
+        var uid = state.authUser.id;
+        var res = await supabase.from('mock_resets').select('id,week').eq('user_id', uid).eq('applied', false);
+        if (res.error || !res.data || !res.data.length) return;
+        var recs = fridayRecords(), removed = 0;
+        res.data.forEach(function(row) {
+            recs = recs.filter(function(r) {
+                if (row.week && r.week !== row.week) return true;
+                try { Object.keys(r.scores || {}).concat(['eng']).forEach(function(sid) { storage.remove(mockReviewKey(uid, r.week, sid)); }); } catch (e) {}
+                removed++;
+                return false;
+            });
+        });
+        try { storage.set(fridayStoreKey(), JSON.stringify(recs)); } catch (e) {}
+        try { backupMarkDirty(); } catch (e) {}
+        for (var i = 0; i < res.data.length; i++) {
+            await supabase.from('mock_resets').update({ applied: true, applied_at: new Date().toISOString() }).eq('id', res.data[i].id);
+        }
+        storage.set('mockRetakeNote_' + uid, '1');
+        storage.set('mockResetNote_' + uid, '1');
+        showToast('Your mock was cancelled. You can retake it now.', '');
+        try { render(); } catch (e) {}
+    } catch (e) {
+        console.warn('Mock reset check error:', e && e.message ? e.message : e);
+    } finally { __mockResetBusy = false; }
+}
+setInterval(function() { try { if (state.phase === 'app' && state.authUser && !document.hidden) mockApplyResets(); } catch (e) {} }, 30000);
+document.addEventListener('visibilitychange', function() { if (!document.hidden) { try { mockApplyResets(); } catch (e) {} } });
+
 // After login / session restore: bring back the cloud backup once per phone and schedule the daily backup upload.
 function startBackupSync() {
     if (!state.authUser) return;
     setTimeout(function() { try { backupRestoreOnce(); } catch (e) {} }, 2500);
+    setTimeout(function() { try { mockApplyResets(); } catch (e) {} }, 4000);
     setTimeout(function() { try { backupCheckSchedule(); } catch (e) {} }, 6000);
 }
 
@@ -14077,6 +14116,22 @@ function renderMockTimetable() {
     return '<div class="card"><p style="font-size:14px;font-weight:800;margin:0 0 2px">🗓️ Weekly Mock timetable</p>' +
         '<p style="font-size:11px;color:var(--muted);margin:0 0 10px">' + doneCount + ' of ' + total + ' days done this week · opens 7 PM to 12 AM every day</p><div class="mk-tt">' + rows + '</div></div>';
 }
+// In-app card on Mock home: explains the admin reset, and confirms when one was applied.
+function mockResetCardHtml() {
+    try {
+        var uid = state.authUser && state.authUser.id;
+        var fresh = uid && storage.get('mockResetNote_' + uid) === '1';
+        if (fresh) {
+            return '<div class="card" style="border:1.5px solid var(--green);background:color-mix(in srgb,var(--green) 10%,var(--card-bg));margin-bottom:12px">' +
+                '<p style="font-size:14px;font-weight:800;margin:0 0 4px;color:var(--green)">\u2705 Your exam was reset</p>' +
+                '<p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.5">Your earlier attempt has been cancelled. You can start the exam again from the beginning.</p>' +
+                '<button class="btn btn-green" style="width:100%;padding:10px;font-size:13px" data-action="mock-reset-dismiss">Got it, retake now</button></div>';
+        }
+        return '<div style="display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,var(--green) 8%,var(--card-bg));border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px">' +
+            '<span style="font-size:18px;line-height:1.2">\uD83D\uDD04</span>' +
+            '<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.5"><b style="color:var(--ink)">Had a problem during your exam?</b> Message support and your attempt can be cancelled so you can retake it.</p></div>';
+    } catch (e) { return ''; }
+}
 function renderMockExamPicker() {
     fridayFlushReleased();
     const back = '<button class="back-link" data-action="set-view" data-view="home">' + svg('chevleft', 14) + ' Home</button>';
@@ -14097,6 +14152,7 @@ function renderMockExamPicker() {
         '<button class="leaderboard-tab' + (__tab === 'mock' ? ' active' : '') + '" data-action="friday-tab" data-tab="mock">📝 Mock</button>' +
         '<button class="leaderboard-tab' + (__tab === 'board' ? ' active' : '') + '" data-action="friday-tab" data-tab="board">🏆 Leaderboard</button></div>';
     if (__tab === 'board') return html + renderFridayBoard();
+    html += mockResetCardHtml();
     const __panel = state.mockPanel || '';
     if (__panel) {
         const pt = { tt: '🗓️ Timetable', rec: '🕘 My past records', ana: '📈 Analytics' }[__panel] || '';
@@ -31256,6 +31312,7 @@ if (action === 'browse-filter') {
     }
     if (action === 'adminmock-reset-mine') { adminResetMyAttempt(el.getAttribute('data-exam')); return; }
     if (action === 'mock-review-saved') { mockOpenSavedReview(el.getAttribute('data-week'), el.getAttribute('data-subject')); return; }
+    if (action === 'mock-reset-dismiss') { if (state.authUser) storage.set('mockResetNote_' + state.authUser.id, '0'); render(); return; }
     if (action === 'mock-retake-go') { if (state.authUser) storage.set('mockRetakeNote_' + state.authUser.id, '0'); state.mockArenaTab = 'mock'; setView('mockexam'); return; }
     if (action === 'mock-resume-exam') {
         state.returnToMockExam = false;
