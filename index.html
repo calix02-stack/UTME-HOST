@@ -14299,8 +14299,8 @@ function mockResetCardHtml() {
         }
         return '<div style="background:color-mix(in srgb,var(--green) 8%,var(--card-bg));border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px">' +
             '<p style="font-size:13px;font-weight:800;margin:0 0 4px;color:var(--ink)">\uD83D\uDD04 Chose the wrong subjects, or something went wrong?</p>' +
-            '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">If you picked the wrong subject combination or had any similar problem, do not retake on your own. Send a message to the admin directly. Your attempt will be cancelled so you can retake the exam.</p>' +
-            '<button class="btn btn-outline" style="width:100%;padding:9px;font-size:12.5px" data-action="set-view" data-view="support">\uD83D\uDCAC Message admin</button></div>';
+            '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">If you picked the wrong subject combination or had any similar problem, do not retake on your own. Send a message to support directly. Your attempt will be cancelled so you can retake the exam.</p>' +
+            '<button class="btn btn-outline" style="width:100%;padding:9px;font-size:12.5px" data-action="set-view" data-view="support">\uD83D\uDCAC Message support</button></div>';
     } catch (e) { return ''; }
 }
 function renderMockExamPicker() {
@@ -14630,6 +14630,7 @@ async function startMockExam(subjects, examId) {
     if (!mockAllowsFree(__ex) && !isPaidUser()) { mockGoActivate('This Mock is only open to activated students. Activate to take it.'); return; }
     if (__ex.full) { try { storage.set(mockFullPickKey(__ex), JSON.stringify(subjects.slice(1))); storage.set(mockFullPickKey(__ex) + '_lock', '1'); } catch (e) {} }
     state.isLoading = true;
+    const __lt = __beginLoad();
     render();
     try {
         let allQuestions = [];
@@ -14693,6 +14694,7 @@ for (const subjectId of subjects) {
         state.mockDisplayName = null;
         state.mockTotalSeconds = Math.max(60, Math.min(allQuestions.length * MOCK_SECS_PER_Q, Math.floor((__ex.end - Date.now()) / 1000)));
         state.mockTimeLeft = state.mockTotalSeconds;
+        if (__loadStale(__lt)) return;
         state.isLoading = false;
         buildMockSubjectGroups(allQuestions);
         state.view = 'mock-exam';
@@ -14710,6 +14712,7 @@ for (const subjectId of subjects) {
         }, 1000);
     } catch (e) {
         console.warn('Start exam error:', e);
+        if (__loadStale(__lt)) return;
         state.isLoading = false;
         showToast('Could not start the Mock: ' + (e.message || 'unknown'), 'error');
         render();
@@ -16457,7 +16460,7 @@ const SUPPORT_QUICK_REPLIES = {
         return { text: 'This usually means questions haven\'t been uploaded yet for that specific subject/mode combination. Try a different subject or mode in the meantime — I\'ve flagged this gap for our content team to fill.', escalate: true };
     },
     mock_result_missing: function() {
-        return { text: 'Mock exam results are released by admin after the exam window closes — they\'re not always instant. Check back on the Mock Exam page. If it\'s been over 24 hours since the mock ended, let me know which mock and I\'ll escalate it.', escalate: true };
+        return { text: 'Mock exam results are released by our support team after the exam window closes — they\'re not always instant. Check back on the Mock Exam page. If it\'s been over 24 hours since the mock ended, let me know which mock and I\'ll escalate it.', escalate: true };
     },
     mock_registration: function() {
         return { text: 'Registration closes automatically at the deadline shown on the mock card, and each mock also has a fixed subject count. Double check you selected the right number of subjects. Still stuck? Tell me the mock name and I\'ll check for you.', escalate: true };
@@ -17038,6 +17041,7 @@ async function startCbt() {
     }
 
     state.isLoading = true;
+    const __lt = __beginLoad();
     render();
 
     // Reset passage state
@@ -17129,6 +17133,7 @@ async function startCbt() {
         }
     } catch (e) {
         console.warn('CBT question load failed:', e);
+        if (__loadStale(__lt)) return;
         state.isLoading = false;
         showNetworkAwareError('Could not load questions. Please try again.', e);
         render();
@@ -17137,13 +17142,14 @@ async function startCbt() {
         state.isLoading = false;
     }
 
+    if (__loadStale(__lt)) { render(); return; }
     if (isFull && missingSubjects.length) {
-        showToast('Could not load questions for ' + missingSubjects.join(', ') + '. Check your connection and try again.', 'error');
+        showToast('No questions yet for ' + missingSubjects.join(', ') + '.', 'error');
         render();
         return;
     }
     if (allQuestions.length === 0) {
-        showToast('No questions available for these subjects.', 'error');
+        showToast('No questions yet for these subjects.', 'error');
         render();
         return;
     }
@@ -17200,6 +17206,7 @@ async function startLiteratureCbt() {
     if (!litSubject) return;
 
     state.isLoading = true;
+    const __lt = __beginLoad();
     render();
 
     const settings = await loadSettings();
@@ -17253,10 +17260,11 @@ async function startLiteratureCbt() {
         if (rows.length) questions = shuffleArray(rows).slice(0, perBatch);
     }
 
+    if (__loadStale(__lt)) { render(); return; }
     state.isLoading = false;
 
     if (!questions || questions.length === 0) {
-        showNetworkAwareError(litSubject.name + ' questions are coming soon.', new Error('No JAMB Novel questions found for ' + novelId));
+        showToast('No questions yet for ' + litSubject.name + '.', 'error');
         render();
         return;
     }
@@ -17524,6 +17532,7 @@ async function startExam() {
     if (!freeAttemptAllowed('exam', 'Past Questions')) return;
     
     state.isLoading = true;
+    const __lt = __beginLoad();
     render();
     
     const s = SUBJECTS.find(function(x) { return x.id === state.examSubject; });
@@ -17561,11 +17570,13 @@ async function startExam() {
         }
     } catch (e) {
         console.warn('Exam question load failed:', e);
+        if (__loadStale(__lt)) return;
         state.isLoading = false;
         showNetworkAwareError('Could not load questions. Please try again.', e);
         render();
         return;
     }
+    if (__loadStale(__lt)) { render(); return; }
     state.isLoading = false;
     render();
     
@@ -17760,6 +17771,7 @@ async function startTopicPractice() {
     if (!freeAttemptAllowed('topic', 'Topic Practice')) return;
     
     state.isLoading = true;
+    const __lt = __beginLoad();
     render();
     
     const settings = await loadSettings();
@@ -17794,11 +17806,13 @@ async function startTopicPractice() {
         questions = shuffleArray(fresh.concat(seenQs).slice(0, want));
     } catch (e) {
         console.warn('Topic question load failed:', e);
+        if (__loadStale(__lt)) return;
         state.isLoading = false;
         showNetworkAwareError('Could not load questions. Please try again.', e);
         render();
         return;
     }
+    if (__loadStale(__lt)) { render(); return; }
     state.isLoading = false;
 
     if (!questions || questions.length === 0) {
@@ -19724,7 +19738,7 @@ function renderApp() {
 
     let loadingOverlay = '';
     if (state.isLoading) {
-        loadingOverlay = '<div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);animation:fadeIn 0.2s ease"><div style="background:var(--card-bg);border-radius:14px;padding:24px;text-align:center;max-width:280px"><div class="spinner" style="width:32px;height:32px;border:3px solid var(--line);border-top:3px solid var(--green);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 10px"></div><p style="font-size:13px;color:var(--ink)">Loading questions...</p></div></div>';
+        loadingOverlay = '<div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);animation:fadeIn 0.2s ease"><div style="background:var(--card-bg);border-radius:14px;padding:24px;text-align:center;max-width:280px"><div class="spinner" style="width:32px;height:32px;border:3px solid var(--line);border-top:3px solid var(--green);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 10px"></div><p style="font-size:13px;color:var(--ink)">Loading questions...</p><button type="button" data-load-cancel="1" style="margin-top:14px;padding:9px 22px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:700">Cancel</button></div></div>';
     }
 
     return (
@@ -20246,7 +20260,7 @@ async function startWaecCbt() {
     var sid = state.waecCbtSubject, n = state.waecCbtCount || 40;
     var s = SUBJECTS.find(function(x) { return x.id === sid; });
     if (!sid || !s) { showToast('Please select a subject.', 'error'); return; }
-    state.isLoading = true; render();
+    state.isLoading = true; const __lt = __beginLoad(); render();
     var pool = [];
     try {
         var res = await fetch('questions-waec-' + sid + '.json?v=' + Date.now());
@@ -20254,8 +20268,10 @@ async function startWaecCbt() {
         var d = await res.json();
         pool = (Array.isArray(d) ? d : ((d && d.questions) || [])).filter(function(q) { return q && q.options && q.options.length && (!q.type || q.type === 'exam'); });
     } catch (e) {
-        state.isLoading = false; showNetworkAwareError('Could not load WAEC questions. Please try again.', e); render(); return;
+        if (__loadStale(__lt)) return;
+        state.isLoading = false; showToast('No WAEC questions yet for this subject.', 'error'); render(); return;
     }
+    if (__loadStale(__lt)) { render(); return; }
     state.isLoading = false;
     if (!pool.length) { showToast('No WAEC questions for this subject yet.', 'error'); render(); return; }
     var picked = shuffleArray(__pickFresh(pool, Math.min(n, pool.length), 'waec_' + sid));
@@ -25087,7 +25103,7 @@ function renderMockResult() {
             '<p style="font-size:13px;color:var(--muted);margin:0">' +
             (state.isGuestMock
                 ? 'Your exam has been submitted and your score is saved. Results haven\'t been released yet.'
-                : (state.mockExamSource === 'friday' ? 'Your Mock has been submitted. Results are released at 10:00 pm tonight. Come back then to see your score.' : 'Your mock has been submitted. Results will be released by the admin.')) +
+                : (state.mockExamSource === 'friday' ? 'Your Mock has been submitted. Results are released at 10:00 pm tonight. Come back then to see your score.' : 'Your mock has been submitted. Results will be released by the support team.')) +
             '</p>' +
             (resultLink
                 ? '<div style="margin-top:14px;padding:12px;background:var(--bg);border-radius:10px;text-align:left">' +
@@ -36932,6 +36948,40 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     } catch (err) { showToast('Could not save maintenance settings. Check your connection.', 'error'); }
   });
 })();
+</script>
+
+<script id="mu-loadguard">
+/* Loading guard: every question loader gets a token. Cancel (or a 20s give-up) invalidates the token,
+   so a slow or empty load can never trap the person behind the spinner or open an exam afterwards. */
+window.__loadTok = 0;
+window.__loadWd = null;
+function __beginLoad() {
+  var t = ++window.__loadTok;
+  clearTimeout(window.__loadWd);
+  window.__loadWd = setTimeout(function () {
+    if (window.__loadTok === t && state.isLoading) {
+      window.__loadTok++;
+      state.isLoading = false;
+      showToast('No questions yet for this one. Please try again later.', 'error');
+      render();
+    }
+  }, 20000);
+  return t;
+}
+function __loadStale(t) { return window.__loadTok !== t; }
+function __cancelLoad() {
+  window.__loadTok++;
+  clearTimeout(window.__loadWd);
+  state.isLoading = false;
+  showToast('Cancelled.', '');
+  render();
+}
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest && e.target.closest('[data-load-cancel]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  __cancelLoad();
+}, true);
 </script>
 </body>
 </html>
