@@ -8847,6 +8847,10 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 .nr-next .go{margin-left:auto;font-size:22px;color:var(--ac)}
 .nr-prev{display:block;margin:12px auto 0;padding:8px 14px;background:none;border:0;color:var(--mu);font-weight:600;font-size:12.5px;font-family:inherit;cursor:pointer}
 .nr-count{font-size:11.5px;color:var(--muted,#656880);text-align:center;margin:12px 0 26px}
+.nr-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.nr-chips .qcount-chip{min-width:44px}
+.nr-chip-wide{flex:1 0 100%}
+.nr-chnote{font-size:12px;color:var(--muted,#656880);margin:8px 2px 2px;line-height:1.45}
 
 </style>
 </head>
@@ -11087,6 +11091,7 @@ let state = {
     examStep: 1,
     examYearPicked: false,
     litQuestionCount: null,
+    litChapter: null,
     litSubjectId: 'w2w',
 
     // CBT
@@ -17275,6 +17280,10 @@ async function startLiteratureCbt() {
     const settings = await loadSettings();
     // User-selected count (25/30/35/40), not the Admin Panel setting.
     const perBatch = state.litQuestionCount || 25;
+    const chapterMode = novelChapterMode(novelId);
+    const chapterNo = state.litChapter;
+    const wholeW2w = novelId === 'w2w' && !chapterMode;
+    const loadLimit = (chapterMode || wholeW2w) ? undefined : perBatch;
 
     // Fallback: read the text's question file straight from the site.
     // Tries questions-<id>.json first, then <id>.json (e.g. lhm.json).
@@ -17298,7 +17307,7 @@ async function startLiteratureCbt() {
     let questions = [];
     try {
         questions = await withNetworkTimeout(
-            window.OfflineDB.loadQuestionsOffline('NOVEL (CBT)', novelId, null, perBatch),
+            window.OfflineDB.loadQuestionsOffline('NOVEL (CBT)', novelId, null, loadLimit),
             12000, 'Novel questions load'
         );
     } catch (e) {
@@ -17311,23 +17320,25 @@ async function startLiteratureCbt() {
         try {
             await withNetworkTimeout(window.OfflineDB.syncAllSubjectFiles([novelId]), 9000, 'Novel file sync');
             questions = await withNetworkTimeout(
-                window.OfflineDB.loadQuestionsOffline('NOVEL (CBT)', novelId, null, perBatch),
+                window.OfflineDB.loadQuestionsOffline('NOVEL (CBT)', novelId, null, loadLimit),
                 12000, 'Novel questions reload'
             );
         } catch (e) {
             console.warn('JAMB Novel sync/retry failed:', e);
         }
     }
+    if (chapterMode) questions = novelChapterFilter(questions, chapterNo);
     if (!questions || questions.length === 0) {
         const rows = await novelFromFile();
-        if (rows.length) questions = shuffleArray(rows).slice(0, perBatch);
+        if (rows.length) questions = chapterMode ? novelChapterFilter(rows, chapterNo) : (wholeW2w ? rows : shuffleArray(rows).slice(0, perBatch));
     }
+    if (wholeW2w && questions && questions.length) questions = novelBalanced(questions, perBatch);
 
     if (__loadStale(__lt)) { render(); return; }
     state.isLoading = false;
 
     if (!questions || questions.length === 0) {
-        showToast('No questions yet for ' + litSubject.name + '.', 'error');
+        showToast(chapterMode ? 'No questions yet for ' + novelChapterLabel(chapterNo) + '.' : 'No questions yet for ' + litSubject.name + '.', 'error');
         render();
         return;
     }
@@ -17344,7 +17355,7 @@ async function startLiteratureCbt() {
     state.litHistorySaved = false;
     state.litShowExplanation = false;
     state.litReviewMode = false;
-    const timeLimit = settings.novelTimeLimit || 100;
+    const timeLimit = (chapterMode || wholeW2w) ? Math.max(10, state.litQuestions.length) : (settings.novelTimeLimit || 100);
     state.litTimeLeft = timeLimit * 60;
 
     state.view = 'lit-exam';
@@ -20776,6 +20787,10 @@ function novelTryExternal(id) {
 function novelGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 function novelSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
+// Free (not activated) readers get Chapter 1 only; the rest show a padlock until the account is activated.
+var NOVEL_FREE_CHAPTERS = 1;
+function novelLocked(n) { return n >= NOVEL_FREE_CHAPTERS && !isUserActive() && !trialActive(); }
+function novelLockReason() { return state.authUser ? 'Activate your account to read the rest of the novel. Chapter 1 is free.' : 'Create an account or log in to keep reading. Chapter 1 is free.'; }
 function novelWords(ch) { return novelParas(ch).join(' ').split(/\s+/).filter(Boolean).length; }
 function novelMins(ch) { return Math.max(1, Math.round(novelWords(ch) / 200)); }
 function novelDone(id) { try { return JSON.parse(novelGet('novel_done_' + id, '[]')) || []; } catch (e) { return []; } }
@@ -20804,13 +20819,14 @@ function renderNovelReader() {
         '<div class="nr-meta"><span>' + total + ' chapters</span><span>•</span><span>about ' + Math.round(mins / 60 * 10) / 10 + ' hrs</span></div>' +
         '<div class="nr-bar0"><i style="width:' + pct + '%"></i></div>' +
         '<div class="nr-pct">' + done.length + ' of ' + total + ' chapters finished</div>' +
-        '<button type="button" class="nr-cta" data-action="novel-open" data-ch="' + (hasLast ? last : 0) + '">' +
-        (hasLast ? 'Continue: ' + esc(book.chapters[last].title || ('Chapter ' + (last + 1))) : 'Start reading') + '</button></div>' +
+        '<button type="button" class="nr-cta" data-action="novel-open" data-ch="' + ((hasLast && !novelLocked(last)) ? last : 0) + '">' +
+        ((hasLast && !novelLocked(last)) ? 'Continue: ' + esc(book.chapters[last].title || ('Chapter ' + (last + 1))) : 'Start reading') + '</button>' +
+        (novelLocked(NOVEL_FREE_CHAPTERS) ? '<div class="nr-pct" style="margin-top:10px">🔒 Chapter 1 is free. Activate to read all ' + total + ' chapters.</div>' : '') + '</div>' +
         '<div class="nr-lbl">Chapters</div><div class="nr-wrap" style="margin-top:8px">';
     book.chapters.forEach(function(ch, n) {
-        var isDone = done.indexOf(n) !== -1, p = novelPos(id, n);
-        var st = isDone ? '✓' : (p > 0.02 ? Math.round(p * 100) + '%' : '›');
-        h += '<button type="button" class="nr-ch' + (isDone ? ' done' : '') + '" data-action="novel-open" data-ch="' + n + '">' +
+        var isDone = done.indexOf(n) !== -1, p = novelPos(id, n), lk = novelLocked(n);
+        var st = lk ? '🔒' : (isDone ? '✓' : (p > 0.02 ? Math.round(p * 100) + '%' : '›'));
+        h += '<button type="button" class="nr-ch' + (isDone && !lk ? ' done' : '') + '" ' + (lk ? 'data-action="show-activate-popup" data-reason="' + esc(novelLockReason()) + '"' : 'data-action="novel-open" data-ch="' + n + '"') + '>' +
             '<span class="nr-num">' + (n + 1) + '</span>' +
             '<span class="nr-ch-t">' + esc(ch.title || ('Chapter ' + (n + 1))) + '<small>' + novelMins(ch) + ' min read</small></span>' +
             '<span class="nr-st">' + st + '</span></button>';
@@ -20823,7 +20839,7 @@ function renderNovelChapter() {
     var book = novelBook(id);
     var n = state.novelChapter || 0;
     var ch = book.chapters[n];
-    if (!ch) return renderNovelReader();
+    if (!ch || novelLocked(n)) return renderNovelReader();
     novelSet('novel_last_' + id, String(n));
     var fs = parseInt(novelGet('novel_fs', '17'), 10) || 17;
     var th = novelGet('novel_theme', 'light');
@@ -20848,7 +20864,7 @@ function renderNovelChapter() {
         '<h2 class="nr-title">' + esc(ch.title || ('Chapter ' + (n + 1))) + '</h2><div class="nr-orn">✦</div></div>' +
         '<div class="nr-text" style="font-size:' + fs + 'px">' + paras + '</div>' +
         '<div class="nr-end"><span>✦ ✦ ✦</span>' + (nxt ? 'End of ' + esc(ch.label || 'chapter') : 'The End') + '</div>' +
-        (nxt ? '<button type="button" class="nr-next" data-action="novel-nav" data-d="1"><span><small>Up next · ' + esc(nxt.label || ('Chapter ' + (n + 2))) + '</small><b>' + esc(nxt.title || '') + '</b></span><span class="go">›</span></button>'
+        (nxt && novelLocked(n + 1) ? '<button type="button" class="nr-next" data-action="show-activate-popup" data-reason="' + esc(novelLockReason()) + '"><span><small>🔒 Locked · ' + esc(nxt.label || ('Chapter ' + (n + 2))) + '</small><b>' + esc(nxt.title || '') + '</b><small style="text-transform:none;letter-spacing:0;font-weight:600;margin-top:3px">Activate to keep reading</small></span><span class="go">›</span></button>' : nxt ? '<button type="button" class="nr-next" data-action="novel-nav" data-d="1"><span><small>Up next · ' + esc(nxt.label || ('Chapter ' + (n + 2))) + '</small><b>' + esc(nxt.title || '') + '</b></span><span class="go">›</span></button>'
              : '<button type="button" class="nr-next" data-action="set-view" data-view="novel-reader"><span><small>You finished the novel</small><b>Back to all chapters</b></span><span class="go">›</span></button>') +
         (prv ? '<button type="button" class="nr-prev" data-action="novel-nav" data-d="-1">‹ Previous: ' + esc(prv.title || '') + '</button>' : '') +
         '</div><div class="nr-count">Chapter ' + (n + 1) + ' of ' + total + ' · ' + novelMins(ch) + ' min read</div>';
@@ -20904,6 +20920,70 @@ function renderLiteratureTexts() {
     );
 }
 
+
+// ---- Wounds to Wings: practise by chapter (10 questions per chapter + 10 general) ----
+function novelChapterMode(id) { return id === 'w2w' && state.litChapter !== null && state.litChapter !== undefined; }
+var NOVEL_CH_COUNTS = {0:20,1:16,2:8,3:15,4:17,5:12,6:9,7:8,8:8,9:12,10:11,11:9};
+function novelTotalQs() { var t = 0; for (var k in NOVEL_CH_COUNTS) t += NOVEL_CH_COUNTS[k]; return t; }
+function novelChapterLabel(c) {
+    if (c === 0) return 'General (whole novel)';
+    var b = novelBook('w2w').chapters[c - 1];
+    return 'Chapter ' + c + (b && b.title ? ': ' + b.title.charAt(0) + b.title.slice(1).toLowerCase() : '');
+}
+function novelChapterOf(q) {
+    if (q && q.chapter !== undefined && q.chapter !== null) return parseInt(q.chapter, 10) || 0;
+    var m = /^Chapter (\w+):/i.exec(String((q && q.topic) || '')); if (!m) return 0;
+    return ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'].indexOf(m[1].toLowerCase());
+}
+// Whole-novel mix: take questions from every chapter in proportion to how many that chapter has.
+function novelBalanced(arr, n) {
+    arr = shuffleArray(arr || []);
+    if (!n || n >= arr.length) return arr;
+    var groups = {}, keys = [];
+    arr.forEach(function(q) { var c = novelChapterOf(q); if (!groups[c]) { groups[c] = []; keys.push(c); } groups[c].push(q); });
+    var alloc = {}, used = 0, rem = [];
+    keys.forEach(function(c) {
+        var exact = n * groups[c].length / arr.length, f = Math.floor(exact);
+        if (n >= keys.length && f < 1) f = 1;
+        alloc[c] = Math.min(f, groups[c].length); used += alloc[c]; rem.push([exact - Math.floor(exact), c]);
+    });
+    rem.sort(function(a, b) { return b[0] - a[0]; });
+    for (var i = 0; used < n && i < rem.length * 3; i++) { var c2 = rem[i % rem.length][1]; if (alloc[c2] < groups[c2].length) { alloc[c2]++; used++; } }
+    var out = [];
+    keys.forEach(function(c) { out = out.concat(groups[c].slice(0, alloc[c])); });
+    return shuffleArray(out).slice(0, n);
+}
+function novelCountPicker() {
+    var cur = state.litQuestionCount, tot = novelTotalQs(), h = '';
+    [25, 50, 75, 100].forEach(function(n) {
+        h += '<button type="button" class="qcount-chip' + (cur === n ? ' selected' : '') + '" data-action="select-question-count" data-key="litQuestionCount" data-value="' + n + '">' + n + '</button>';
+    });
+    h += '<button type="button" class="qcount-chip' + (cur === 999 ? ' selected' : '') + '" data-action="select-question-count" data-key="litQuestionCount" data-value="999">All ' + tot + '</button>';
+    return '<div class="qcount-picker"><label class="field-label">Number of questions (from every chapter + general)</label><div class="nr-chips">' + h + '</div></div>';
+}
+function novelChapterPicker(id) {
+    if (id !== 'w2w') return '';
+    var cur = state.litChapter, chs = novelBook('w2w').chapters;
+    function chip(val, label, wide) {
+        var on = (val === 'all') ? (cur === null || cur === undefined) : cur === val;
+        return '<button type="button" class="qcount-chip' + (on ? ' selected' : '') + (wide ? ' nr-chip-wide' : '') + '" data-action="lit-chapter" data-ch="' + val + '">' + label + '</button>';
+    }
+    var h = '<div class="qcount-picker"><label class="field-label">Practise by chapter</label><div class="nr-chips">';
+    h += chip('all', 'Whole novel (mixed: all chapters + general)', true) + chip(0, 'General · ' + (NOVEL_CH_COUNTS[0] || 0));
+    for (var i = 1; i <= (chs.length || 11); i++) h += chip(i, 'Ch ' + i + ' · ' + (NOVEL_CH_COUNTS[i] || 0));
+    h += '</div>';
+    if (cur !== null && cur !== undefined) h += '<div class="nr-chnote"><b>' + esc(novelChapterLabel(cur)) + '</b> · ' + (NOVEL_CH_COUNTS[cur] || 0) + ' questions · ' + Math.max(10, NOVEL_CH_COUNTS[cur] || 0) + ' minutes</div>';
+    return h + '</div>';
+}
+function novelChapterFilter(arr, ch) {
+    return (arr || []).filter(function(q) {
+        if (q && q.chapter !== undefined && q.chapter !== null) return String(q.chapter) === String(ch);
+        var t = String((q && q.topic) || '');
+        if (ch === 0) return /^Whole novel/i.test(t);
+        return new RegExp('^Chapter ' + ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven'][ch] + ':', 'i').test(t);
+    });
+}
+
 function renderLiteratureCbt() {
     const sid = state.litSubjectId || "w2w";
     const litSubject = novelSubject(sid) || novelSubject("w2w");
@@ -20923,14 +21003,15 @@ function renderLiteratureCbt() {
         '<div><h2 class="title" style="margin:0;font-size:14px">JAMB Novel</h2><p class="sub" style="margin:0;font-size:10.5px;padding:0">' + esc(litSubject.name) + '</p></div>' +
         '</div>' +
         '<div class="picker-scroll">' +
-        renderUserQuestionCountPicker('litQuestionCount', state.litQuestionCount) +
+        novelChapterPicker(litSubject.id) +
+        (novelChapterMode(litSubject.id) ? '' : (litSubject.id === 'w2w' ? novelCountPicker() : renderUserQuestionCountPicker('litQuestionCount', state.litQuestionCount))) +
         '<div class="mode-note">Select <b>' + esc(litSubject.name) + '</b> to practise its questions.</div>' +
         '<p class="section-label">Select text</p>' +
         '<div class="ex-list">' + chips + '</div>' +
         '</div>' +
         '<div class="picker-footer">' +
-        '<button class="btn ' + (ready && state.litQuestionCount ? "btn-green" : "btn-outline") + '" data-action="start-literature-cbt"' + (ready && state.litQuestionCount ?
-            '' : ' disabled style="opacity:0.5;pointer-events:none"') + '>' + (ready && !state.litQuestionCount ? 'Choose number of questions' : 'Start ' + esc(litSubject.name)) + '</button>' +
+        '<button class="btn ' + (ready && (state.litQuestionCount || novelChapterMode(litSubject.id)) ? "btn-green" : "btn-outline") + '" data-action="start-literature-cbt"' + (ready && (state.litQuestionCount || novelChapterMode(litSubject.id)) ?
+            '' : ' disabled style="opacity:0.5;pointer-events:none"') + '>' + (ready && !state.litQuestionCount && !novelChapterMode(litSubject.id) ? 'Choose number of questions' : 'Start ' + (novelChapterMode(litSubject.id) ? novelChapterLabel(state.litChapter) : esc(litSubject.name))) + '</button>' +
         '</div>'
     );
 }
@@ -29195,6 +29276,7 @@ document.addEventListener('click', function(e) {
     if (action === 'novel-open') {
         var oid = state.novelId || 'w2w';
         state.novelChapter = parseInt(el.getAttribute('data-ch'), 10) || 0;
+        if (novelLocked(state.novelChapter)) { showActivatePopup(novelLockReason()); return; }
         var opos = novelPos(oid, state.novelChapter);
         setView('novel-chapter');
         novelScrollTop();
@@ -29206,6 +29288,7 @@ document.addEventListener('click', function(e) {
         var cd = parseInt(el.getAttribute('data-d'), 10) || 0;
         var nx = (state.novelChapter || 0) + cd;
         if (nx < 0 || nx >= bk.chapters.length) return;
+        if (novelLocked(nx)) { showActivatePopup(novelLockReason()); return; }
         if (cd > 0) novelMarkDone(state.novelId || 'w2w', state.novelChapter || 0);
         state.novelChapter = nx;
         render();
@@ -29226,12 +29309,20 @@ document.addEventListener('click', function(e) {
         return;
     }
 
+    if (action === 'lit-chapter') {
+        var lc = el.getAttribute('data-ch');
+        state.litChapter = (lc === 'all') ? null : (parseInt(lc, 10) || 0);
+        render();
+        return;
+    }
+
     if (action === 'set-novel') {
         const nid = el.getAttribute('data-subject');
         if (!isNovelId(nid)) return;
         state.litSubjectId = nid;
         state.litBackView = el.getAttribute('data-from') || 'literature';
         state.cbtSelected = [nid];
+        state.litChapter = null;
         state.view = 'literature-cbt';
         render();
         return;
