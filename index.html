@@ -8852,6 +8852,31 @@ html, body, .view { overscroll-behavior-y: auto !important; }
         }
     }, READY_TIMEOUT_MS);
 
+    var __wBase = null, __wProxy = null;
+    function __wrapOfflineDB(base) {
+        if (__wBase === base) return __wProxy;
+        __wBase = base;
+        __wProxy = new Proxy(base, {
+            get: function (t, p) {
+                var v = t[p];
+                if (typeof v !== 'function') return v;
+                var name = String(p);
+                if (/^(get|load)[A-Za-z]*Offline$/.test(name)) {
+                    var ms = /^load/.test(name) ? 40000 : 8000;
+                    return function () {
+                        var pr;
+                        try { pr = v.apply(t, arguments); } catch (e) { return Promise.reject(e); }
+                        return Promise.race([Promise.resolve(pr), new Promise(function (_, rej) {
+                            setTimeout(function () { rej(new Error(name + ' timed out')); }, ms);
+                        })]);
+                    };
+                }
+                return v.bind(t);
+            },
+            set: function (t, p, val) { t[p] = val; return true; }
+        });
+        return __wProxy;
+    }
     var stub = new Proxy({}, {
         get: function (target, prop) {
             if (realDB) return realDB[prop];
@@ -8869,7 +8894,7 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 
     Object.defineProperty(window, 'OfflineDB', {
         configurable: true,
-        get: function () { return realDB || stub; },
+        get: function () { return __wrapOfflineDB(realDB || stub); },
         set: function (v) {
             realDB = v;
             if (timedOut) console.info('OfflineDB became available after the initial timeout; queued calls will still resolve.');
@@ -8878,7 +8903,7 @@ html, body, .view { overscroll-behavior-y: auto !important; }
     });
 })();
 </script>
-<script src="offline-db.js?v=7" defer></script>
+<script src="offline-db.js?v=8" defer></script>
 <script>
 /* CBT loader hardening. CBT used to wait on the phone's local database AND the network together, and if either one
    stalled (or the subject had no "cbt"-type questions) the spinner rolled until it timed out.
@@ -17030,6 +17055,7 @@ async function startCbt() {
     }
 
     let allQuestions = [];
+    const missingSubjects = [];
     const perSubject = state.cbtQuestionCount || 40;
     state.cbtEngBatch = null;
 
@@ -17095,6 +17121,7 @@ async function startCbt() {
                 qs = __pickBySubject(qs, perSubject, subject.id, 'cbt_' + subject.id);
             }
 
+            if (isFull && (!qs || !qs.length)) missingSubjects.push(subject.name);
             const qsWithSubject = (qs || []).map(function(q) {
                 return Object.assign({}, q, { subject_name: subject.name });
             });
@@ -17110,6 +17137,11 @@ async function startCbt() {
         state.isLoading = false;
     }
 
+    if (isFull && missingSubjects.length) {
+        showToast('Could not load questions for ' + missingSubjects.join(', ') + '. Check your connection and try again.', 'error');
+        render();
+        return;
+    }
     if (allQuestions.length === 0) {
         showToast('No questions available for these subjects.', 'error');
         render();
@@ -18967,6 +18999,8 @@ function renderNow() {
         root.innerHTML = renderSplash();
         return;
     }
+
+    try { if (window.mtGate && window.mtGate()) return; } catch (e) { console.warn('maintenance gate', e); }
 
     // The blocking "rolling circle" boot spinner that used to sit here has
     // been removed on purpose: the app must be usable immediately from
@@ -26970,6 +27004,9 @@ function renderUserQuestionCountPicker(stateKey, current) {
 }
 
 function renderAdminSettings() {
+    return (window.mtAdminCard ? window.mtAdminCard() : '') + renderAdminSettings__orig();
+}
+function renderAdminSettings__orig() {
     return '<div class="card" style="padding:14px"><h3 style="margin:0 0 6px;font-size:15px">Settings</h3>' +
         '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">These are now fixed inside the app and are no longer stored in Supabase:</p>' +
         '<p style="font-size:12px;margin:0">Full CBT: 2h 00m · Mock: 2h 00m · Single subject: 30m<br>Questions per subject: 40 (students can choose 25/30/35/40)<br>Calculator: always on · Activation: compulsory<br>JAMB countdown: fixed to 16 March 2027</p></div>';
@@ -33582,7 +33619,9 @@ if ("serviceWorker" in navigator) {
 async function loadTopics(subjectId) {
     loadTopicNotes(subjectId);
     try {
-        let topics = await window.OfflineDB.getTopicsOffline(subjectId);
+        let topics = null;
+        let __topicFile = null;
+        try { topics = await window.OfflineDB.getTopicsOffline(subjectId); } catch (e0) { console.warn('Topics DB read failed, using file:', e0); topics = null; }
         // Self-heal: nothing saved on the phone for this subject yet, so download it once.
         if ((!topics || topics.length === 0) && isOnline() && typeof window.OfflineDB.ensureSubjectLocal === 'function') {
             try {
@@ -33590,12 +33629,28 @@ async function loadTopics(subjectId) {
                 topics = await window.OfflineDB.getTopicsOffline(subjectId);
             } catch (healErr) { console.warn('Topic download error:', healErr); }
         }
+        if (!topics || topics.length === 0) {
+            try {
+                const fr = await fetch('questions-' + subjectId + '.json?v=' + Date.now());
+                if (fr.ok) {
+                    __topicFile = await fr.json();
+                    topics = ((__topicFile && __topicFile.topics) || []).filter(function(t) { return !t.subject_id || t.subject_id === subjectId; });
+                }
+            } catch (fe) { console.warn('Topics file fallback failed:', fe); }
+        }
         // Attach a real question_count to each topic — without this the
         // topic picker always showed "0 Qs" regardless of how many
         // questions actually existed, for every subject.
         const progStore = loadTopicProgressStore();
         const withCounts = await Promise.all((topics || []).map(async function(t) {
-            const tqs = await window.OfflineDB.getTopicQuestionsOffline(t.id);
+            let tqs;
+            if (__topicFile) tqs = (__topicFile.topic_questions || []).filter(function(q) { return q.topic_id === t.id; });
+            else {
+                try { tqs = await window.OfflineDB.getTopicQuestionsOffline(t.id); }
+                catch (qe) {
+                    try { tqs = await loadTopicQuestionsFromFile(subjectId, t.id); } catch (qe2) { tqs = []; }
+                }
+            }
             const rec = progStore[t.id] || {};
             const ms = {};
             (rec.m || []).forEach(function(id) { ms[id] = 1; });
@@ -36721,6 +36776,162 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   setInterval(mount, 2500); mount();
 })();
 
+</script>
+
+<script id="mu-maintenance">
+/* MAINTENANCE MODE. Admin turns it on in Admin > Settings (with an optional "back in" timer). While it is on, everyone
+   except the admin sees only the maintenance screen. Tap the title 3 times to reveal an admin-only login. */
+(function () {
+  var KEY = 'myutme_maint';
+  var M = { on: false, until: null, message: '' };
+  try { var c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c && typeof c === 'object') M = c; } catch (e) {}
+  var ui = { login: false, busy: false, err: '', taps: 0, tapTimer: null };
+  var draft = null, lastSig = '', tick = null;
+
+  function endMs() { return M.until ? new Date(M.until).getTime() : 0; }
+  function active() { if (!M.on) return false; if (M.until && Date.now() >= endMs()) return false; return true; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtLeft(ms) { if (ms < 0) ms = 0; var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return pad(h) + ':' + pad(m) + ':' + pad(s % 60); }
+  function fmtAt(ms) { try { return new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
+  function save(v) { M = v; try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {} }
+  function rerender() { try { render(); } catch (e) {} }
+
+  function pull() {
+    try {
+      if (typeof supabase === 'undefined' || !supabase || !supabase.from) return;
+      Promise.race([
+        supabase.from('admin_settings').select('setting_value').eq('setting_key', 'maintenance').maybeSingle(),
+        new Promise(function (_, r) { setTimeout(function () { r(new Error('timeout')); }, 8000); })
+      ]).then(function (res) {
+        if (!res || res.error) return;
+        var v = (res.data && res.data.setting_value) || { on: false, until: null, message: '' };
+        var changed = JSON.stringify(v) !== JSON.stringify(M);
+        save({ on: !!v.on, until: v.until || null, message: v.message || '' });
+        if (changed) rerender();
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setTimeout(pull, 800);
+  setInterval(pull, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+  window.addEventListener('online', pull);
+
+  function startTick() {
+    if (tick) return;
+    tick = setInterval(function () {
+      var el = document.getElementById('mt-count');
+      if (!active()) { clearInterval(tick); tick = null; lastSig = ''; rerender(); return; }
+      if (el && M.until) el.textContent = fmtLeft(endMs() - Date.now());
+    }, 1000);
+  }
+
+  function build() {
+    var left = M.until ? fmtLeft(endMs() - Date.now()) : '';
+    var h = '<div id="mt-root" style="position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px;text-align:center;background:linear-gradient(160deg,#0f8a52,#064d2c);color:#fff;font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;overflow:auto">' +
+      '<div id="mt-title" style="user-select:none;-webkit-user-select:none;cursor:default">' +
+      '<div style="width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;margin:0 auto 18px">' +
+      '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>' +
+      '<h1 style="font-size:24px;margin:0 0 8px;font-weight:800">Under Maintenance</h1></div>' +
+      '<p style="font-size:14px;line-height:1.5;margin:0 0 18px;max-width:320px;opacity:.92">' + esc(M.message || "We're making improvements to give you a better experience. Please check back soon.") + '</p>';
+    if (M.until) {
+      h += '<div style="background:rgba(0,0,0,.22);border-radius:16px;padding:14px 22px;margin-bottom:8px"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.8">We\'ll be back in</div>' +
+        '<div id="mt-count" style="font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px">' + left + '</div></div>' +
+        '<div style="font-size:12px;opacity:.8">Expected around ' + esc(fmtAt(endMs())) + '</div>';
+    }
+    if (ui.login) {
+      h += '<div id="mt-login" style="margin-top:26px;width:100%;max-width:320px;background:#fff;color:#102018;border-radius:18px;padding:16px;text-align:left">' +
+        '<div style="font-size:13px;font-weight:800;margin-bottom:10px">Admin login</div>' +
+        '<input id="mt-email" type="text" autocomplete="username" placeholder="Admin email" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1.5px solid #cfe3d8;font-size:14px;margin-bottom:8px">' +
+        '<input id="mt-pass" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1.5px solid #cfe3d8;font-size:14px;margin-bottom:8px">' +
+        (ui.err ? '<div style="color:#b3261e;font-size:12px;margin-bottom:8px">' + esc(ui.err) + '</div>' : '') +
+        '<button id="mt-go" style="width:100%;padding:13px;border:0;border-radius:12px;background:#0f8a52;color:#fff;font-weight:800;font-size:14px;opacity:' + (ui.busy ? '.6' : '1') + '">' + (ui.busy ? 'Signing in…' : 'Sign in') + '</button></div>';
+    }
+    return h + '</div>';
+  }
+
+  function bind() {
+    var t = document.getElementById('mt-title');
+    if (t) t.addEventListener('click', function () {
+      ui.taps++; clearTimeout(ui.tapTimer);
+      ui.tapTimer = setTimeout(function () { ui.taps = 0; }, 1500);
+      if (ui.taps >= 3) { ui.taps = 0; ui.login = !ui.login; ui.err = ''; lastSig = ''; rerender(); }
+    });
+    var go = document.getElementById('mt-go');
+    if (go) go.addEventListener('click', submit);
+    var p = document.getElementById('mt-pass');
+    if (p) p.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+  }
+
+  async function submit() {
+    if (ui.busy) return;
+    var id = (document.getElementById('mt-email') || {}).value || '';
+    var pw = (document.getElementById('mt-pass') || {}).value || '';
+    id = id.trim();
+    if (!id || !pw) { ui.err = 'Enter your admin email and password.'; lastSig = ''; rerender(); return; }
+    ui.busy = true; ui.err = ''; lastSig = ''; rerender();
+    try {
+      await signIn(id, pw);
+      if (state.authUser && isAdmin()) { ui.login = false; ui.busy = false; lastSig = ''; rerender(); return; }
+      var why = state.authUser ? 'This login is for the admin only.' : (state.authError || 'Login failed.');
+      if (state.authUser) { try { await signOut(); } catch (e) {} }
+      ui.err = why;
+    } catch (e) { ui.err = 'Login failed. Try again.'; }
+    ui.busy = false; lastSig = ''; rerender();
+  }
+
+  window.mtGate = function () {
+    if (!active() || isAdmin()) { lastSig = ''; return false; }
+    var sig = [ui.login, ui.busy, ui.err, M.until, M.message].join('|');
+    var cur = root.firstElementChild;
+    if (!(cur && cur.id === 'mt-root' && sig === lastSig)) {
+      root.innerHTML = build(); lastSig = sig; bind();
+    }
+    startTick();
+    return true;
+  };
+
+  /* ---------- Admin > Settings card ---------- */
+  function mins() { if (!M.until) return 0; return Math.max(0, Math.round((endMs() - Date.now()) / 60000)); }
+  function getDraft() { if (!draft) { var m = mins(); draft = { on: active(), h: Math.floor(m / 60), m: m % 60, msg: M.message || '' }; } return draft; }
+  window.mtAdminCard = function () {
+    var d = getDraft();
+    var live = active() ? ('<span style="color:#b3261e;font-weight:800">ON</span>' + (M.until ? ' · ends ' + esc(fmtAt(endMs())) : ' · no end time')) : '<span style="color:#0f8a52;font-weight:800">OFF</span>';
+    var inp = 'width:70px;padding:9px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px';
+    return '<div class="card" style="padding:14px;margin-bottom:12px"><h3 style="margin:0 0 4px;font-size:15px">🛠️ Maintenance mode</h3>' +
+      '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Right now: ' + live + '. While ON, everyone except you sees only a maintenance screen.</p>' +
+      '<label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:10px">Maintenance switch' +
+      '<input type="checkbox" id="mt-sw" data-mt="sw" ' + (d.on ? 'checked' : '') + ' style="width:46px;height:26px;accent-color:#0f8a52"></label>' +
+      '<div style="font-size:12px;font-weight:700;margin-bottom:6px">Back online in</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><input type="number" min="0" id="mt-h" data-mt="h" value="' + d.h + '" style="' + inp + '"> <span style="font-size:12px">hours</span>' +
+      '<input type="number" min="0" max="59" id="mt-m" data-mt="m" value="' + d.m + '" style="' + inp + '"> <span style="font-size:12px">minutes</span></div>' +
+      '<p style="font-size:11px;color:var(--muted);margin:-4px 0 10px">Leave both at 0 for no timer (stays on until you switch it off). The timer starts when you tap Save.</p>' +
+      '<textarea id="mt-msg" data-mt="msg" rows="2" placeholder="Message to users (optional)" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;margin-bottom:10px">' + esc(d.msg) + '</textarea>' +
+      '<button class="btn btn-gold" data-mt="save" style="width:100%">Save maintenance settings</button></div>';
+  };
+  document.addEventListener('input', function (e) {
+    var k = e.target && e.target.getAttribute && e.target.getAttribute('data-mt'); if (!k) return;
+    var d = getDraft();
+    if (k === 'h') d.h = Math.max(0, parseInt(e.target.value || 0, 10) || 0);
+    if (k === 'm') d.m = Math.min(59, Math.max(0, parseInt(e.target.value || 0, 10) || 0));
+    if (k === 'msg') d.msg = e.target.value;
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-mt') === 'sw') getDraft().on = !!e.target.checked;
+  });
+  document.addEventListener('click', async function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-mt="save"]'); if (!b) return;
+    var d = getDraft(), total = d.h * 60 + d.m;
+    var v = { on: !!d.on, until: (d.on && total > 0) ? new Date(Date.now() + total * 60000).toISOString() : null, message: (d.msg || '').trim() };
+    try {
+      var r = await supabase.from('admin_settings').upsert({ setting_key: 'maintenance', setting_value: v }, { onConflict: 'setting_key' });
+      if (r && r.error) throw r.error;
+      save(v); draft = null;
+      showToast(v.on ? 'Maintenance is ON. Users are locked out.' : 'Maintenance is OFF. App is open.', 'success');
+      rerender();
+    } catch (err) { showToast('Could not save maintenance settings. Check your connection.', 'error'); }
+  });
+})();
 </script>
 </body>
 </html>
