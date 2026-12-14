@@ -20951,6 +20951,45 @@ function renderLiteratureTexts() {
 
 
 // ---- Wounds to Wings: its own page (shareable link) with Read / Test Yourself ----
+var SEO_PAGES = {
+    '/': ['MyUTME \u2013 JAMB & WAEC CBT Practice App', 'Prepare for JAMB, WAEC and more with MyUTME: practise questions, topic drills, mock exams, a weekly study planner, revision notes and an AI study tutor.'],
+    '/wounds-to-wings': ['Wounds to Wings \u2013 New JAMB Novel: Read & Test Yourself | MyUTME', 'Read Wounds to Wings, the new compulsory JAMB novel, chapter by chapter. Then test yourself on any chapter or take a General test mixed from all 11 chapters.'],
+    '/login': ['Log in | MyUTME', 'Log in to MyUTME to continue your JAMB and WAEC CBT practice, mock exams and progress.'],
+    '/signup': ['Create a Free Account | MyUTME', 'Create a free MyUTME account to practise JAMB and WAEC questions, take mock exams, read the JAMB novel and track your progress.'],
+    '/enzo-ai': ['Enzo AI Study Tutor for JAMB & WAEC | MyUTME', 'Ask Enzo, the MyUTME AI study tutor, to explain topics, solve questions and help you prepare for JAMB and WAEC.'],
+    '/practice-hub': ['Practice Hub: JAMB & WAEC Questions by Subject | MyUTME', 'Practise JAMB and WAEC past-style questions by subject and topic, with instant answers and explanations.'],
+    '/mock-arena': ['Mock Arena: JAMB & WAEC Mock Exams | MyUTME', 'Take timed JAMB and WAEC mock exams in a real CBT format and see how ready you are.']
+};
+function applySeo() {
+    try {
+        var p = (location.pathname || '/').replace(/\/+$/, '') || '/';
+        if (isW2wPath(p)) p = '/wounds-to-wings';
+        var url = location.origin + (p === '/' ? '/' : p);
+        var setM = function(sel, attr, val) { var m = document.querySelector(sel); if (m) m.setAttribute(attr, val); };
+        var can = document.querySelector('link[rel="canonical"]');
+        if (!can) { can = document.createElement('link'); can.rel = 'canonical'; document.head.appendChild(can); }
+        can.href = url;
+        setM('meta[property="og:url"]', 'content', url);
+        var e = SEO_PAGES[p];
+        if (e && !hostLandingView()) {
+            document.title = e[0];
+            setM('meta[name="description"]', 'content', e[1]);
+            setM('meta[property="og:title"]', 'content', e[0]);
+            setM('meta[property="og:description"]', 'content', e[1]);
+            setM('meta[name="twitter:title"]', 'content', e[0]);
+            setM('meta[name="twitter:description"]', 'content', e[1]);
+        }
+        setM('meta[name="robots"]', 'content', p === '/account' ? 'noindex, follow' : 'index, follow');
+    } catch (err) {}
+}
+(function() {
+    ['pushState', 'replaceState'].forEach(function(m) {
+        var o = history[m];
+        history[m] = function() { var r = o.apply(this, arguments); applySeo(); return r; };
+    });
+    window.addEventListener('popstate', applySeo);
+    applySeo();
+})();
 function w2wPath() { return '/wounds-to-wings'; }
 function w2wUrl() { return location.origin + w2wPath(); }
 function isW2wPath(p) { return /^\/(wounds-?to-?wings?|w2w)\/*$/i.test(String(p || '')); }
@@ -33486,7 +33525,9 @@ async function init() {
     // left alone since query-param deep links (?examlink=, etc.) are
     // handled separately, further down, and always run after this.
     (function applyInitialPathRoute() {
-        const path = window.location.pathname;
+        const rawPath = window.location.pathname;
+        const path = rawPath.replace(/\/+$/, '') || '/';
+        if (path !== rawPath && !isW2wPath(path)) { try { history.replaceState(history.state, '', path + window.location.search + window.location.hash); } catch (e) {} }
         if (isW2wPath(path)) {
             state.view = 'w2w-hub';
             window.__w2wDeepAt = Date.now();
