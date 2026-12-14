@@ -8851,6 +8851,28 @@ html, body, .view { overscroll-behavior-y: auto !important; }
 .nr-chips .qcount-chip{min-width:44px}
 .nr-chip-wide{flex:1 0 100%}
 .nr-chnote{font-size:12px;color:var(--muted,#656880);margin:8px 2px 2px;line-height:1.45}
+.w2-hero{display:flex;align-items:center;gap:14px;margin:6px 0 10px}
+.w2-hero-ic{flex:0 0 58px;height:58px;border-radius:18px;background:#345244;display:flex;align-items:center;justify-content:center;font-size:28px}
+.w2-ey{font-size:10.5px;font-weight:800;letter-spacing:.12em;color:var(--green,#0B8A55)}
+.w2-h{margin:2px 0 0;font-size:22px;font-weight:800;color:var(--ink,#14271e)}
+.w2-by{font-size:12.5px;color:var(--muted,#656880);margin-top:2px}
+.w2-share{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;padding:12px;border-radius:14px;border:1.5px dashed var(--line,#cfe0d8);background:transparent;color:var(--green,#0B8A55);font:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
+.w2-share:active{transform:scale(.98)}
+.w2-list{display:flex;flex-direction:column;gap:8px;margin:8px 0 4px}
+.w2-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;border-radius:16px;border:1.5px solid var(--line,#e3ece8);background:var(--card-bg,#fff);color:var(--ink,#14271e);font:inherit;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}
+.w2-row:active{transform:scale(.98)}
+.w2-row.on{border-color:var(--green,#0B8A55);background:var(--green-light,#e6f2ec)}
+.w2-row.gen{background:linear-gradient(135deg,#0B8A55,#094c2e);border-color:transparent;color:#fff}
+.w2-row.gen.on{box-shadow:0 0 0 3px rgba(11,138,85,.28)}
+.w2-num{flex:0 0 38px;height:38px;border-radius:12px;background:var(--green-light,#e6f2ec);color:var(--green,#0B8A55);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14.5px}
+.w2-row.on .w2-num{background:var(--green,#0B8A55);color:#fff}
+.w2-row.gen .w2-num{background:rgba(255,255,255,.2);color:#fff}
+.w2-t{flex:1;min-width:0;font-weight:700;font-size:14px;line-height:1.3}
+.w2-t small{display:block;font-weight:500;font-size:11.5px;opacity:.75;margin-top:2px}
+.w2-radio{flex:0 0 22px;height:22px;border-radius:50%;border:2px solid #b9cdc4;display:flex;align-items:center;justify-content:center;color:transparent;font-size:13px;font-weight:800}
+.w2-row.on .w2-radio{background:var(--green,#0B8A55);border-color:var(--green,#0B8A55);color:#fff}
+.w2-row.gen .w2-radio{border-color:rgba(255,255,255,.6)}
+.w2-row.gen.on .w2-radio{background:#fff;border-color:#fff;color:#0B8A55}
 
 </style>
 </head>
@@ -18879,6 +18901,7 @@ const NAV_PATH_MAP = {
     'mysubjects': '/practice-hub',
     'mockexam': '/mock-arena',
     'profile': '/account',
+    'w2w-hub': '/wounds-to-wings',
 };
 // Subdomains: flashcard.<domain> opens Flashcards, practice.<domain> opens Topic Practice.
 const HOST_VIEWS = { flashcard: 'flashcards', flashcards: 'flashcards', practice: 'topic', topic: 'topic' };
@@ -18890,6 +18913,13 @@ function hostLandingView() {
 function goToPostAuthView() {
     const hv = hostLandingView();
     if (hv) { try { setView(hv); return; } catch (e) {} state.view = hv; return; }
+    // Someone who opened a shared /wounds-to-wings link and then logged in or signed up lands back on it.
+    if (window.__w2wDeepAt && Date.now() - window.__w2wDeepAt < 10 * 60 * 1000) {
+        state.view = 'w2w-hub';
+        try { syncUrlForView('w2w-hub'); } catch (e) {}
+        try { saveSessionSnapshot(); } catch (e) {}
+        return;
+    }
     state.view = 'home';
     try { syncUrlForView('home'); } catch (e) {}
     try { saveSessionSnapshot(); } catch (e) {}
@@ -19195,7 +19225,7 @@ function renderNow() {
     // account — Practice Hub, Mock Arena and Account still gate behind
     // login, and AI itself still requires an account the moment a
     // guest tries to actually send a message (see sendAiMessage()).
-    const GUEST_ALLOWED_VIEWS = ['home', 'ai-assistant'];
+    const GUEST_ALLOWED_VIEWS = ['home', 'ai-assistant', 'w2w-hub', 'w2w-practice', 'novel-reader', 'novel-chapter'];
     // Guests can SEE every page. Only actions that need an account ask them to sign up (see guestNeedsAccount).
     const onGuestAllowedView = String(state.view).indexOf('admin') !== 0 || GUEST_ALLOWED_VIEWS.indexOf(state.view) !== -1 || state.isGuestMock;
 
@@ -19701,6 +19731,8 @@ const PAGE_TITLES = {
     'learning': 'My Learning',
     'literature': 'JAMB Novel',
     'literature-texts': 'Literature Texts',
+    'w2w-hub': 'Wounds to Wings',
+    'w2w-practice': 'Wounds to Wings',
     'revise': 'Missed Questions',
     'marked': 'Marked Questions',
     'review': 'Review Questions',
@@ -19735,7 +19767,7 @@ function renderApp() {
     // pinned at the very bottom. Giving them the view-picker flex layout
     // (see CSS) guarantees the button always docks flush at the true
     // bottom without ever overlapping the choices above it.
-    const PICKER_SCREEN_VIEWS = ['cbt', 'exam', 'literature-cbt', 'topic-list', 'topic'];
+    const PICKER_SCREEN_VIEWS = ['cbt', 'exam', 'literature-cbt', 'topic-list', 'topic', 'w2w-practice'];
     const showNav = ['home', 'mysubjects', 'mockexam', 'profile'].indexOf(state.view) !== -1;  // every other page: no bottom bar, just a Back button
     // These four modes keep the SAME state.view value for both the timed
     // question screen AND the after-submit Result/Review screen (mock is
@@ -19933,6 +19965,8 @@ if (v === "subject-modes") return renderSubjectModes();
     if (v === "literature") return renderLiteratureHome();
     if (v === "literature-cbt") return renderLiteratureCbt();
     if (v === "literature-texts") return renderLiteratureTexts();
+    if (v === "w2w-hub") return renderW2wHub();
+    if (v === "w2w-practice") return renderW2wPractice();
     if (v === "novel-reader") return renderNovelReader();
     if (v === "novel-chapter") return renderNovelChapter();
     if (v === "revise") return renderReviseWeak();
@@ -20736,15 +20770,10 @@ function renderLiteratureHome() {
         '<h2 class="title">JAMB Novel</h2>' +
         '<p class="sub">Choose what you want to practise.</p>' +
         '<div class="jn-wrap">' +
-        '<button type="button" class="jn-opt" data-action="read-novel" data-subject="w2w">' +
-        '<span class="jn-ic" style="background:#FDE8E0">📚</span>' +
-        '<span class="jn-tx"><span class="jn-t">Read Wounds to Wings <span class="jn-new">New</span></span>' +
-        '<span class="jn-s">Read the whole novel chapter by chapter, no practice needed.</span></span>' +
-        '<span class="jn-go">›</span></button>' +
-        '<button type="button" class="jn-opt" data-action="set-novel" data-subject="w2w">' +
+        '<button type="button" class="jn-opt" data-action="open-w2w">' +
         '<span class="jn-ic">📖</span>' +
         '<span class="jn-tx"><span class="jn-t">Wounds to Wings <span class="jn-new">New</span></span>' +
-        '<span class="jn-s">Practise questions on the new JAMB novel. It is for every candidate and comes in Use of English.</span></span>' +
+        '<span class="jn-s">The new JAMB novel for every candidate. Read it or test yourself on it.</span></span>' +
         '<span class="jn-go">›</span></button>' +
         '<button type="button" class="jn-opt" data-action="set-novel" data-subject="lhm">' +
         '<span class="jn-ic" style="background:#FFF3E0">📕</span>' +
@@ -20802,7 +20831,7 @@ function renderNovelReader() {
     var id = state.novelId || 'w2w';
     var book = novelBook(id);
     novelTryExternal(id);
-    var back = '<button class="back-link" data-action="set-view" data-view="literature">' + svg("chevleft", 14) + ' JAMB Novel</button>';
+    var back = '<button class="back-link" data-action="set-view" data-view="w2w-hub">' + svg("chevleft", 14) + ' Wounds to Wings</button>';
     if (!book.chapters.length) {
         return back + '<div class="nr-empty"><b>The novel is being added</b>The chapters of ' + esc(book.title) + ' will appear here soon. You can still practise its questions from the JAMB Novel menu.</div>';
     }
@@ -20920,6 +20949,73 @@ function renderLiteratureTexts() {
     );
 }
 
+
+// ---- Wounds to Wings: its own page (shareable link) with Read / Test Yourself ----
+function w2wPath() { return '/wounds-to-wings'; }
+function w2wUrl() { return location.origin + w2wPath(); }
+function isW2wPath(p) { return /^\/(wounds-?to-?wings?|w2w)\/*$/i.test(String(p || '')); }
+function w2wTitle(i) {
+    var b = novelBook('w2w').chapters[i - 1];
+    var t = b && b.title ? String(b.title) : '';
+    return t ? t.charAt(0) + t.slice(1).toLowerCase() : '';
+}
+function renderW2wHub() {
+    var book = novelBook('w2w');
+    var nCh = (book.chapters && book.chapters.length) || 11;
+    return (
+        '<button class="back-link" data-action="w2w-back">' + svg("chevleft", 14) + ' Back</button>' +
+        '<div class="w2-hero"><div class="w2-hero-ic">📖</div><div>' +
+        '<div class="w2-ey">NEW JAMB NOVEL</div><h2 class="w2-h">Wounds to Wings</h2>' +
+        '<div class="w2-by">' + esc(book.author ? 'by ' + book.author : 'For every JAMB candidate') + '</div></div></div>' +
+        '<p class="sub">What would you like to do?</p>' +
+        '<div class="jn-wrap">' +
+        '<button type="button" class="jn-opt" data-action="w2w-read">' +
+        '<span class="jn-ic" style="background:#FDE8E0">📚</span>' +
+        '<span class="jn-tx"><span class="jn-t">Read the Novel</span>' +
+        '<span class="jn-s">Read all ' + nCh + ' chapters, one chapter at a time.</span></span>' +
+        '<span class="jn-go">›</span></button>' +
+        '<button type="button" class="jn-opt" data-action="w2w-test">' +
+        '<span class="jn-ic">✍️</span>' +
+        '<span class="jn-tx"><span class="jn-t">Test Yourself</span>' +
+        '<span class="jn-s">Answer questions on one chapter, or take a mixed test from every chapter.</span></span>' +
+        '<span class="jn-go">›</span></button>' +
+        '</div>' +
+        '<button type="button" class="w2-share" data-action="w2w-share">🔗 Share this page with a friend</button>'
+    );
+}
+var W2W_COUNTS = [20, 25, 30, 35, 40, 45, 50];
+function renderW2wPractice() {
+    var cur = state.litChapter, mixed = (cur === null || cur === undefined);
+    var nCh = (novelBook('w2w').chapters.length) || 11;
+    if (mixed && W2W_COUNTS.indexOf(state.litQuestionCount) === -1) state.litQuestionCount = 25;
+    var h = '<button class="back-link" data-action="set-view" data-view="w2w-hub" style="flex-shrink:0">' + svg("chevleft", 14) + ' Wounds to Wings</button>' +
+        '<div style="flex-shrink:0;margin-bottom:6px"><h2 class="title" style="margin:0;font-size:18px">Test Yourself</h2>' +
+        '<p class="sub" style="margin:2px 0 0;padding:0">Pick a chapter, or take General for a mix of all chapters.</p></div>' +
+        '<div class="picker-scroll"><div class="w2-list">';
+    h += '<button type="button" class="w2-row gen' + (mixed ? ' on' : '') + '" data-action="w2w-pick" data-ch="all">' +
+        '<span class="w2-num">★</span><span class="w2-t">General<small>Mixed questions from Chapters 1 to ' + nCh + '</small></span>' +
+        '<span class="w2-radio">✓</span></button>';
+    for (var i = 1; i <= nCh; i++) {
+        var q = NOVEL_CH_COUNTS[i] || 0;
+        h += '<button type="button" class="w2-row' + (cur === i ? ' on' : '') + '" data-action="w2w-pick" data-ch="' + i + '">' +
+            '<span class="w2-num">' + i + '</span><span class="w2-t">Chapter ' + i + (w2wTitle(i) ? ': ' + esc(w2wTitle(i)) : '') +
+            '<small>' + q + ' question' + (q === 1 ? '' : 's') + '</small></span><span class="w2-radio">✓</span></button>';
+    }
+    h += '</div>';
+    if (mixed) {
+        h += '<p class="section-label">Number of questions</p><div class="nr-chips">';
+        W2W_COUNTS.forEach(function(n) {
+            h += '<button type="button" class="qcount-chip' + (state.litQuestionCount === n ? ' selected' : '') + '" data-action="w2w-count" data-value="' + n + '">' + n + '</button>';
+        });
+        h += '</div>';
+    } else {
+        var cq = NOVEL_CH_COUNTS[cur] || 0;
+        h += '<div class="nr-chnote"><b>' + esc(novelChapterLabel(cur)) + '</b> · all ' + cq + ' questions · ' + Math.max(10, cq) + ' minutes</div>';
+    }
+    h += '</div><div class="picker-footer"><button class="btn btn-green" data-action="w2w-start">' +
+        (mixed ? 'Start General · ' + state.litQuestionCount + ' questions' : 'Start Chapter ' + cur) + '</button></div>';
+    return h;
+}
 
 // ---- Wounds to Wings: practise by chapter (10 questions per chapter + 10 general) ----
 function novelChapterMode(id) { return id === 'w2w' && state.litChapter !== null && state.litChapter !== undefined; }
@@ -22353,7 +22449,9 @@ function renderLitExam() {
                 maxScore: state.litQuestions.length,
                 rows: [],
             }) +
-            '<button class="btn btn-green" style="margin-bottom:10px" data-action="lit-exit">Back to Home</button>' +
+            (state.litSubjectId === 'w2w'
+                ? '<button class="btn btn-green" style="margin-bottom:10px" data-action="w2w-again">Test another chapter</button><button class="btn btn-outline" style="margin-bottom:10px" data-action="lit-exit">Back to Home</button>'
+                : '<button class="btn btn-green" style="margin-bottom:10px" data-action="lit-exit">Back to Home</button>') +
             '<button class="btn btn-outline" data-action="lit-toggle-review">' +
             'Review Questions' +
             '</button>' +
@@ -29328,6 +29426,57 @@ document.addEventListener('click', function(e) {
         return;
     }
 
+    if (action === 'open-w2w') { state.litSubjectId = 'w2w'; setView('w2w-hub'); return; }
+    if (action === 'w2w-back') {
+        if (__viewHistory.length > 0) goBack('home'); else setView(state.authUser ? 'literature' : 'home');
+        return;
+    }
+    if (action === 'w2w-read') { state.novelId = 'w2w'; setView('novel-reader'); return; }
+    if (action === 'w2w-test') {
+        state.litSubjectId = 'w2w'; state.litBackView = 'w2w-hub'; state.cbtSelected = ['w2w'];
+        state.litChapter = null; state.litQuestionCount = 25;
+        setView('w2w-practice');
+        return;
+    }
+    if (action === 'w2w-pick') {
+        var pc = el.getAttribute('data-ch');
+        state.litChapter = (pc === 'all') ? null : (parseInt(pc, 10) || 0);
+        render();
+        return;
+    }
+    if (action === 'w2w-count') { state.litQuestionCount = parseInt(el.getAttribute('data-value'), 10) || 25; render(); return; }
+    if (action === 'w2w-start') {
+        if (!state.authUser) { showToast('Create a free account or log in to take the questions.', ''); state.showSignup = true; render(); return; }
+        state.litSubjectId = 'w2w'; state.cbtSelected = ['w2w'];
+        if (state.litChapter === null || state.litChapter === undefined) {
+            state.litChapter = null;
+            if (W2W_COUNTS.indexOf(state.litQuestionCount) === -1) state.litQuestionCount = 25;
+        }
+        startLiteratureCbt();
+        return;
+    }
+    if (action === 'w2w-again') {
+        if (state.litTimer) { clearInterval(state.litTimer); state.litTimer = null; }
+        state.litQuestions = []; state.litIndex = 0; state.litAnswers = [];
+        state.litFinished = false; state.litSubmitted = false; state.litHistorySaved = false;
+        state.litSubjectId = 'w2w'; state.cbtSelected = ['w2w']; state.litChapter = null; state.litQuestionCount = 25;
+        clearSessionSnapshot();
+        setView('w2w-practice');
+        return;
+    }
+    if (action === 'w2w-share') {
+        var wu = w2wUrl();
+        if (navigator.share) {
+            navigator.share({ title: 'Wounds to Wings | MyUTME', text: 'Read the new JAMB novel, Wounds to Wings, and practise its questions on MyUTME.', url: wu }).catch(function() {});
+            return;
+        }
+        var done = function() { showToast('Link copied: ' + wu, 'success'); };
+        try {
+            navigator.clipboard.writeText(wu).then(done).catch(function() { window.prompt('Copy this link', wu); });
+        } catch (e) { try { window.prompt('Copy this link', wu); } catch (e2) {} }
+        return;
+    }
+
     if (action === 'lit-text-soon') {
         showToast((el.getAttribute('data-title') || 'This text') + ': questions are coming soon.', '');
         return;
@@ -32685,6 +32834,7 @@ function lpInstalled() { return isStandaloneApp() || mwVerified; }
 function shouldShowLanding() {
     if (isStandaloneApp() || state.authUser || state.lpEntered || state.legal || state.showLogin || state.showSignup || state.showFaq || state.showReset) return false;
     if (location.pathname === '/login' || location.pathname === '/signup') return false;
+    if (isW2wPath(location.pathname) || (window.__w2wDeepAt && state.view === 'w2w-hub')) return false; // shared Wounds to Wings link opens the novel directly
     if ((location.search && !/^\?install=1$/.test(location.search)) || location.hash) return false; // deep links (exam links, password reset) keep working
     if (typeof MW_EXAMS !== 'undefined' && MW_EXAMS.indexOf(state.view) !== -1) return false;
     if (state.isGuestMock) return false;
@@ -33337,6 +33487,12 @@ async function init() {
     // handled separately, further down, and always run after this.
     (function applyInitialPathRoute() {
         const path = window.location.pathname;
+        if (isW2wPath(path)) {
+            state.view = 'w2w-hub';
+            window.__w2wDeepAt = Date.now();
+            try { history.replaceState({ myutmeView: 'w2w-hub' }, '', w2wPath()); } catch (e) {}
+            return;
+        }
         if (path === '/login') { state.showLogin = true; return; }
         if (path === '/signup') { state.showSignup = true; return; }
         const hostView = hostLandingView();
@@ -33419,6 +33575,7 @@ async function init() {
     ]);
     // Restore session snapshot after auth is ready
     const restored = restoreSessionSnapshot();
+    if (window.__w2wDeepAt) { state.view = 'w2w-hub'; }
     (function openSubdomainPage() {
         const hv = hostLandingView();
         if (!hv || (window.location.pathname !== '/' && window.location.pathname !== '')) return;
