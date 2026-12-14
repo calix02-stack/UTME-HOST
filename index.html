@@ -9556,7 +9556,7 @@ var NOVEL_SUBJECTS = (function() {
     var pal = ['#0B8A55', '#B5502E', '#6E5296', '#A67C2E', '#3B5FA0', '#97527A', '#315E82', '#B5703A'];
     var list = [
         { id: 'w2w', code: 'W2W', name: 'Wounds to Wings', blurb: 'The new JAMB novel' },
-        { id: 'lekki', code: 'LHM', name: 'The Lekki Headmaster', blurb: 'JAMB set novel' }
+        { id: 'lhm', code: 'LHM', name: 'The Lekki Headmaster', blurb: 'JAMB set novel' }
     ];
     LIT_SET_TEXTS.forEach(function(g) {
         g.items.forEach(function(it) {
@@ -17174,17 +17174,23 @@ async function startLiteratureCbt() {
     // User-selected count (25/30/35/40), not the Admin Panel setting.
     const perBatch = state.litQuestionCount || 25;
 
-    // Last resort: read questions-<id>.json straight from the site.
+    // Fallback: read the text's question file straight from the site.
+    // Tries questions-<id>.json first, then <id>.json (e.g. lhm.json).
     async function novelFromFile() {
-        try {
-            const res = await fetch('questions-' + novelId + '.json?v=' + Date.now(), { cache: 'no-store' });
-            if (!res.ok) return [];
-            const d = await res.json();
-            const arr = Array.isArray(d) ? d : ((d && d.questions) || []);
-            let rows = arr.filter(function(q) { return q && q.type === 'NOVEL (CBT)'; });
-            if (!rows.length) rows = arr.filter(function(q) { return q && !q.type; });
-            return rows.map(function(q, n) { return Object.assign({ id: 'f_' + novelId + '_' + n }, q, { subject_id: novelId }); });
-        } catch (e) { return []; }
+        const names = ['questions-' + novelId + '.json', novelId + '.json'];
+        for (const name of names) {
+            try {
+                const res = await fetch(name + '?v=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) continue;
+                const d = await res.json();
+                const arr = (Array.isArray(d) ? d : ((d && d.questions) || [])).filter(function(q) { return q && (q.text || q.question) && q.options; });
+                let rows = arr.filter(function(q) { return q.type === 'NOVEL (CBT)'; });
+                if (!rows.length) rows = arr.filter(function(q) { return q.type !== 'mock' && q.type !== 'exam'; });
+                if (!rows.length) continue;
+                return rows.map(function(q, n) { return Object.assign({ id: 'f_' + novelId + '_' + n }, q, { subject_id: novelId }); });
+            } catch (e) { /* try next name */ }
+        }
+        return [];
     }
 
     let questions = [];
@@ -20609,7 +20615,7 @@ function renderLiteratureHome() {
         '<span class="jn-tx"><span class="jn-t">Wounds to Wings <span class="jn-new">New</span></span>' +
         '<span class="jn-s">The new JAMB novel. It is for every candidate and comes in Use of English.</span></span>' +
         '<span class="jn-go">›</span></button>' +
-        '<button type="button" class="jn-opt" data-action="set-novel" data-subject="lekki">' +
+        '<button type="button" class="jn-opt" data-action="set-novel" data-subject="lhm">' +
         '<span class="jn-ic" style="background:#FFF3E0">📕</span>' +
         '<span class="jn-tx"><span class="jn-t">The Lekki Headmaster</span>' +
         '<span class="jn-s">JAMB set novel. Practise questions on the whole text.</span></span>' +
