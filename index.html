@@ -17304,7 +17304,7 @@ async function startLiteratureCbt() {
     const perBatch = state.litQuestionCount || 25;
     const chapterMode = novelChapterMode(novelId);
     const chapterNo = state.litChapter;
-    const wholeW2w = novelId === 'w2w' && !chapterMode;
+    const wholeW2w = isBookId(novelId) && !chapterMode;
     const loadLimit = (chapterMode || wholeW2w) ? undefined : perBatch;
 
     // Fallback: read the text's question file straight from the site.
@@ -17326,8 +17326,8 @@ async function startLiteratureCbt() {
         return [];
     }
 
-    let questions = [];
-    try {
+    let questions = await bookLoadQs(novelId);
+    if (!questions.length) try {
         questions = await withNetworkTimeout(
             window.OfflineDB.loadQuestionsOffline('NOVEL (CBT)', novelId, null, loadLimit),
             12000, 'Novel questions load'
@@ -19733,6 +19733,8 @@ const PAGE_TITLES = {
     'literature-texts': 'Literature Texts',
     'w2w-hub': 'Wounds to Wings',
     'w2w-practice': 'Wounds to Wings',
+    'text-hub': 'Literature Texts',
+    'text-practice': 'Literature Texts',
     'revise': 'Missed Questions',
     'marked': 'Marked Questions',
     'review': 'Review Questions',
@@ -19767,7 +19769,7 @@ function renderApp() {
     // pinned at the very bottom. Giving them the view-picker flex layout
     // (see CSS) guarantees the button always docks flush at the true
     // bottom without ever overlapping the choices above it.
-    const PICKER_SCREEN_VIEWS = ['cbt', 'exam', 'literature-cbt', 'topic-list', 'topic', 'w2w-practice'];
+    const PICKER_SCREEN_VIEWS = ['cbt', 'exam', 'literature-cbt', 'topic-list', 'topic', 'w2w-practice', 'text-practice'];
     const showNav = ['home', 'mysubjects', 'mockexam', 'profile'].indexOf(state.view) !== -1;  // every other page: no bottom bar, just a Back button
     // These four modes keep the SAME state.view value for both the timed
     // question screen AND the after-submit Result/Review screen (mock is
@@ -19967,6 +19969,8 @@ if (v === "subject-modes") return renderSubjectModes();
     if (v === "literature-texts") return renderLiteratureTexts();
     if (v === "w2w-hub") return renderW2wHub();
     if (v === "w2w-practice") return renderW2wPractice();
+    if (v === "text-hub") return renderTextHub();
+    if (v === "text-practice") return renderTextPractice();
     if (v === "novel-reader") return renderNovelReader();
     if (v === "novel-chapter") return renderNovelChapter();
     if (v === "revise") return renderReviseWeak();
@@ -20831,7 +20835,7 @@ function renderNovelReader() {
     var id = state.novelId || 'w2w';
     var book = novelBook(id);
     novelTryExternal(id);
-    var back = '<button class="back-link" data-action="set-view" data-view="w2w-hub">' + svg("chevleft", 14) + ' Wounds to Wings</button>';
+    var back = '<button class="back-link" data-action="set-view" data-view="' + bookHubView(id) + '">' + svg("chevleft", 14) + ' ' + esc(book.title || 'Back') + '</button>';
     if (!book.chapters.length) {
         return back + '<div class="nr-empty"><b>The novel is being added</b>The chapters of ' + esc(book.title) + ' will appear here soon. You can still practise its questions from the JAMB Novel menu.</div>';
     }
@@ -20841,17 +20845,17 @@ function renderNovelReader() {
     var mins = book.chapters.reduce(function(a, c) { return a + novelMins(c); }, 0);
     var pct = Math.round(done.length / total * 100);
     var h = back + '<div class="nr-hero">' +
-        '<div class="nr-ey">A NOVEL</div>' +
+        '<div class="nr-ey">' + esc(book.kind || 'A NOVEL') + '</div>' +
         '<div class="nr-ht">' + esc(book.title) + '</div>' +
         (book.subtitle ? '<div class="nr-hs">' + esc(book.subtitle) + '</div>' : '') +
         (book.author ? '<div class="nr-ha">' + esc(book.author) + '</div>' : '') +
-        '<div class="nr-meta"><span>' + total + ' chapters</span><span>•</span><span>about ' + Math.round(mins / 60 * 10) / 10 + ' hrs</span></div>' +
+        '<div class="nr-meta"><span>' + total + ' ' + (book.partWord || 'chapters') + '</span><span>•</span><span>about ' + (mins < 90 ? mins + ' min' : (Math.round(mins / 60 * 10) / 10 + ' hrs')) + '</span></div>' +
         '<div class="nr-bar0"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="nr-pct">' + done.length + ' of ' + total + ' chapters finished</div>' +
+        '<div class="nr-pct">' + done.length + ' of ' + total + ' ' + (book.partWord || 'chapters') + ' finished</div>' +
         '<button type="button" class="nr-cta" data-action="novel-open" data-ch="' + ((hasLast && !novelLocked(last)) ? last : 0) + '">' +
         ((hasLast && !novelLocked(last)) ? 'Continue: ' + esc(book.chapters[last].title || ('Chapter ' + (last + 1))) : 'Start reading') + '</button>' +
         (novelLocked(NOVEL_FREE_CHAPTERS) ? '<div class="nr-pct" style="margin-top:10px">🔒 Chapter 1 is free. Activate to read all ' + total + ' chapters.</div>' : '') + '</div>' +
-        '<div class="nr-lbl">Chapters</div><div class="nr-wrap" style="margin-top:8px">';
+        '<div class="nr-lbl">' + (book.partWord === 'parts' ? 'Parts' : 'Chapters') + '</div><div class="nr-wrap" style="margin-top:8px">';
     book.chapters.forEach(function(ch, n) {
         var isDone = done.indexOf(n) !== -1, p = novelPos(id, n), lk = novelLocked(n);
         var st = lk ? '🔒' : (isDone ? '✓' : (p > 0.02 ? Math.round(p * 100) + '%' : '›'));
@@ -20896,7 +20900,7 @@ function renderNovelChapter() {
         (nxt && novelLocked(n + 1) ? '<button type="button" class="nr-next" data-action="show-activate-popup" data-reason="' + esc(novelLockReason()) + '"><span><small>🔒 Locked · ' + esc(nxt.label || ('Chapter ' + (n + 2))) + '</small><b>' + esc(nxt.title || '') + '</b><small style="text-transform:none;letter-spacing:0;font-weight:600;margin-top:3px">Activate to keep reading</small></span><span class="go">›</span></button>' : nxt ? '<button type="button" class="nr-next" data-action="novel-nav" data-d="1"><span><small>Up next · ' + esc(nxt.label || ('Chapter ' + (n + 2))) + '</small><b>' + esc(nxt.title || '') + '</b></span><span class="go">›</span></button>'
              : '<button type="button" class="nr-next" data-action="set-view" data-view="novel-reader"><span><small>You finished the novel</small><b>Back to all chapters</b></span><span class="go">›</span></button>') +
         (prv ? '<button type="button" class="nr-prev" data-action="novel-nav" data-d="-1">‹ Previous: ' + esc(prv.title || '') + '</button>' : '') +
-        '</div><div class="nr-count">Chapter ' + (n + 1) + ' of ' + total + ' · ' + novelMins(ch) + ' min read</div>';
+        '</div><div class="nr-count">' + (book.unit || 'Chapter') + ' ' + (n + 1) + ' of ' + total + ' · ' + novelMins(ch) + ' min read</div>';
 }
 function novelScrollTop() {
     try { ['.view', '.view-content'].forEach(function(s) { var e = document.querySelector(s); if (e) e.scrollTop = 0; }); window.scrollTo(0, 0); } catch (e) {}
@@ -20935,7 +20939,7 @@ function renderLiteratureTexts() {
         body += '<p class="jn-grp">' + esc(g.group) + '</p><div class="jn-grid">';
         g.items.forEach(function(it) {
             var c = tints[k++ % tints.length];
-            body += '<button type="button" class="jn-card" data-action="set-novel" data-from="literature-texts" data-subject="' + esc(it.id) + '">' +
+            body += '<button type="button" class="jn-card" data-action="' + (isBookId(it.id) ? 'open-text' : 'set-novel') + '" data-from="literature-texts" data-subject="' + esc(it.id) + '">' +
                 '<span class="jn-card-ic" style="background:' + c[0] + ';color:' + c[1] + '">' + svg("book", 18) + '</span>' +
                 '<span class="jn-card-t">' + esc(it.t) + '</span></button>';
         });
@@ -20993,77 +20997,136 @@ function applySeo() {
 function w2wPath() { return '/wounds-to-wings'; }
 function w2wUrl() { return location.origin + w2wPath(); }
 function isW2wPath(p) { return /^\/(wounds-?to-?wings?|w2w)\/*$/i.test(String(p || '')); }
-function w2wTitle(i) {
-    var b = novelBook('w2w').chapters[i - 1];
-    var t = b && b.title ? String(b.title) : '';
-    return t ? t.charAt(0) + t.slice(1).toLowerCase() : '';
+var BOOK_IDS = ['w2w', 'lit-marriage-of-anansewa'];
+var BOOK_PARTS = { 'lit-marriage-of-anansewa': 4 };
+var W2W_COUNTS = [20, 25, 30, 35, 40, 45, 50];
+function isBookId(id) { return BOOK_IDS.indexOf(id) !== -1; }
+function curBook() { return isBookId(state.bookId) ? state.bookId : 'w2w'; }
+function bookHubView(id) { return id === 'w2w' ? 'w2w-hub' : 'text-hub'; }
+function bookPracticeView(id) { return id === 'w2w' ? 'w2w-practice' : 'text-practice'; }
+function bookUnit(id) { return id === 'w2w' ? 'Chapter' : 'Act'; }
+function bookParts(id) { return id === 'w2w' ? ((novelBook('w2w').chapters.length) || 11) : (BOOK_PARTS[id] || 4); }
+// Each play keeps its own files next to index.html: novel-<id>.json (story) and questions-<id>.json (questions).
+var __bookQs = {};
+function bookQsRaw(id) { return __bookQs[id] || null; }
+function bookQsLoaded(id) { return !!bookQsRaw(id); }
+function novelEmbeddedQs(id) {
+    var a = bookQsRaw(id);
+    return a ? a.map(function(q, n) { return Object.assign({ id: 'e_' + id + '_' + n, type: 'NOVEL (CBT)' }, q, { subject_id: id }); }) : [];
 }
-function renderW2wHub() {
-    var book = novelBook('w2w');
-    var nCh = (book.chapters && book.chapters.length) || 11;
+function bookLoadQs(id) {
+    if (id === 'w2w') return Promise.resolve([]);
+    if (bookQsRaw(id)) return Promise.resolve(novelEmbeddedQs(id));
+    bookLoadQs.p = bookLoadQs.p || {};
+    if (bookLoadQs.p[id]) return bookLoadQs.p[id];
+    bookLoadQs.p[id] = fetch('questions-' + id + '.json', { cache: 'no-cache' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(j) {
+            var arr = Array.isArray(j) ? j : (j && j.questions);
+            if (Array.isArray(arr) && arr.length) {
+                __bookQs[id] = arr;
+                if (state.view === 'text-practice') render();
+            } else { delete bookLoadQs.p[id]; }
+            return novelEmbeddedQs(id);
+        })
+        .catch(function() { delete bookLoadQs.p[id]; return []; });
+    return bookLoadQs.p[id];
+}
+function bookCounts(id) {
+    if (id === 'w2w') return NOVEL_CH_COUNTS;
+    var c = {};
+    novelEmbeddedQs(id).forEach(function(q) { var k = novelChapterOf(q); c[k] = (c[k] || 0) + 1; });
+    return c;
+}
+function bookTotal(id) { var t = 0, c = bookCounts(id); for (var k in c) t += c[k]; return t; }
+function w2wTitle(i, id) {
+    var b = novelBook(id || 'w2w').chapters[i - 1];
+    var t = b && b.title ? String(b.title) : '';
+    if (t && t === t.toUpperCase()) t = t.charAt(0) + t.slice(1).toLowerCase();
+    return t;
+}
+function renderBookHub(id) {
+    novelTryExternal(id);
+    var book = novelBook(id), sub = novelSubject(id) || {}, isW = (id === 'w2w');
+    var nParts = (book.chapters && book.chapters.length) || 0;
+    var ey = isW ? 'NEW JAMB NOVEL' : String(sub.blurb || 'SET TEXT').toUpperCase();
     return (
         '<button class="back-link" data-action="w2w-back">' + svg("chevleft", 14) + ' Back</button>' +
-        '<div class="w2-hero"><div class="w2-hero-ic">📖</div><div>' +
-        '<div class="w2-ey">NEW JAMB NOVEL</div><h2 class="w2-h">Wounds to Wings</h2>' +
-        '<div class="w2-by">' + esc(book.author ? 'by ' + book.author : 'For every JAMB candidate') + '</div></div></div>' +
+        '<div class="w2-hero"><div class="w2-hero-ic">' + (isW ? '📖' : '🎭') + '</div><div>' +
+        '<div class="w2-ey">' + esc(ey) + '</div><h2 class="w2-h">' + esc(book.title || sub.name || '') + '</h2>' +
+        '<div class="w2-by">' + esc(book.author ? 'by ' + book.author : (isW ? 'For every JAMB candidate' : '')) + '</div></div></div>' +
         '<p class="sub">What would you like to do?</p>' +
         '<div class="jn-wrap">' +
         '<button type="button" class="jn-opt" data-action="w2w-read">' +
         '<span class="jn-ic" style="background:#FDE8E0">📚</span>' +
-        '<span class="jn-tx"><span class="jn-t">Read the Novel</span>' +
-        '<span class="jn-s">Read all ' + nCh + ' chapters, one chapter at a time.</span></span>' +
+        '<span class="jn-tx"><span class="jn-t">' + esc(book.readTitle || 'Read the Novel') + '</span>' +
+        '<span class="jn-s">' + esc(book.readSub || ('Read all ' + nParts + ' chapters, one chapter at a time.')) + '</span></span>' +
         '<span class="jn-go">›</span></button>' +
         '<button type="button" class="jn-opt" data-action="w2w-test">' +
         '<span class="jn-ic">✍️</span>' +
         '<span class="jn-tx"><span class="jn-t">Test Yourself</span>' +
-        '<span class="jn-s">Answer questions on one chapter, or take a mixed test from every chapter.</span></span>' +
+        '<span class="jn-s">' + (isW ? 'Answer questions on one chapter, or take a mixed test from every chapter.' : 'Answer questions act by act, or take a mixed test on the whole play.') + '</span></span>' +
         '<span class="jn-go">›</span></button>' +
         '</div>' +
-        '<button type="button" class="w2-share" data-action="w2w-share">🔗 Share this page with a friend</button>'
+        (isW ? '<button type="button" class="w2-share" data-action="w2w-share">🔗 Share this page with a friend</button>' : '')
     );
 }
-var W2W_COUNTS = [20, 25, 30, 35, 40, 45, 50];
-function renderW2wPractice() {
+function renderW2wHub() { state.bookId = 'w2w'; return renderBookHub('w2w'); }
+function renderTextHub() {
+    state.bookId = (isBookId(state.bookId) && state.bookId !== 'w2w') ? state.bookId : 'lit-marriage-of-anansewa';
+    return renderBookHub(state.bookId);
+}
+function renderBookPractice(id) {
+    state.bookId = id; state.litSubjectId = id;
+    novelTryExternal(id);
+    var loaded = (id === 'w2w') || bookQsLoaded(id);
+    if (!loaded) bookLoadQs(id);
+    var isW = (id === 'w2w'), unit = bookUnit(id), nCh = bookParts(id), counts = bookCounts(id);
     var cur = state.litChapter, mixed = (cur === null || cur === undefined);
-    var nCh = (novelBook('w2w').chapters.length) || 11;
-    if (mixed && W2W_COUNTS.indexOf(state.litQuestionCount) === -1) state.litQuestionCount = 25;
-    var h = '<button class="back-link" data-action="set-view" data-view="w2w-hub" style="flex-shrink:0">' + svg("chevleft", 14) + ' Wounds to Wings</button>' +
+    var opts = loaded ? W2W_COUNTS.filter(function(n) { return n <= bookTotal(id); }) : W2W_COUNTS.slice();
+    if (loaded && mixed && opts.indexOf(state.litQuestionCount) === -1) state.litQuestionCount = opts.indexOf(25) !== -1 ? 25 : (opts[opts.length - 1] || 25);
+    var h = '<button class="back-link" data-action="set-view" data-view="' + bookHubView(id) + '" style="flex-shrink:0">' + svg("chevleft", 14) + ' ' + esc(novelBook(id).title || 'Back') + '</button>' +
         '<div style="flex-shrink:0;margin-bottom:6px"><h2 class="title" style="margin:0;font-size:18px">Test Yourself</h2>' +
-        '<p class="sub" style="margin:2px 0 0;padding:0">Pick a chapter, or take General for a mix of all chapters.</p></div>' +
+        '<p class="sub" style="margin:2px 0 0;padding:0">Pick ' + (isW ? 'a chapter' : 'an act') + ', or take General for a mix of the whole ' + (isW ? 'novel' : 'play') + '.</p></div>' +
         '<div class="picker-scroll"><div class="w2-list">';
     h += '<button type="button" class="w2-row gen' + (mixed ? ' on' : '') + '" data-action="w2w-pick" data-ch="all">' +
-        '<span class="w2-num">★</span><span class="w2-t">General<small>Mixed questions from Chapters 1 to ' + nCh + '</small></span>' +
+        '<span class="w2-num">★</span><span class="w2-t">General<small>' + (isW ? 'Mixed questions from Chapters 1 to ' + nCh : 'Mixed questions from the whole play') + '</small></span>' +
         '<span class="w2-radio">✓</span></button>';
     for (var i = 1; i <= nCh; i++) {
-        var q = NOVEL_CH_COUNTS[i] || 0;
+        var q = counts[i] || 0, tt = w2wTitle(i, id);
         h += '<button type="button" class="w2-row' + (cur === i ? ' on' : '') + '" data-action="w2w-pick" data-ch="' + i + '">' +
-            '<span class="w2-num">' + i + '</span><span class="w2-t">Chapter ' + i + (w2wTitle(i) ? ': ' + esc(w2wTitle(i)) : '') +
-            '<small>' + q + ' question' + (q === 1 ? '' : 's') + '</small></span><span class="w2-radio">✓</span></button>';
+            '<span class="w2-num">' + i + '</span><span class="w2-t">' + unit + ' ' + i + (tt ? ': ' + esc(tt) : '') +
+            '<small>' + (loaded ? (q + ' question' + (q === 1 ? '' : 's')) : 'Loading…') + '</small></span><span class="w2-radio">✓</span></button>';
     }
     h += '</div>';
     if (mixed) {
         h += '<p class="section-label">Number of questions</p><div class="nr-chips">';
-        W2W_COUNTS.forEach(function(n) {
+        opts.forEach(function(n) {
             h += '<button type="button" class="qcount-chip' + (state.litQuestionCount === n ? ' selected' : '') + '" data-action="w2w-count" data-value="' + n + '">' + n + '</button>';
         });
         h += '</div>';
     } else {
-        var cq = NOVEL_CH_COUNTS[cur] || 0;
+        var cq = counts[cur] || 0;
         h += '<div class="nr-chnote"><b>' + esc(novelChapterLabel(cur)) + '</b> · all ' + cq + ' questions · ' + Math.max(10, cq) + ' minutes</div>';
     }
     h += '</div><div class="picker-footer"><button class="btn btn-green" data-action="w2w-start">' +
-        (mixed ? 'Start General · ' + state.litQuestionCount + ' questions' : 'Start Chapter ' + cur) + '</button></div>';
+        (mixed ? 'Start General · ' + state.litQuestionCount + ' questions' : 'Start ' + unit + ' ' + cur) + '</button></div>';
     return h;
+}
+function renderW2wPractice() { return renderBookPractice('w2w'); }
+function renderTextPractice() {
+    return renderBookPractice((isBookId(state.bookId) && state.bookId !== 'w2w') ? state.bookId : 'lit-marriage-of-anansewa');
 }
 
 // ---- Wounds to Wings: practise by chapter (10 questions per chapter + 10 general) ----
-function novelChapterMode(id) { return id === 'w2w' && state.litChapter !== null && state.litChapter !== undefined; }
+function novelChapterMode(id) { return isBookId(id) && state.litChapter !== null && state.litChapter !== undefined; }
 var NOVEL_CH_COUNTS = {0:20,1:16,2:8,3:15,4:17,5:12,6:9,7:8,8:8,9:12,10:11,11:9};
 function novelTotalQs() { var t = 0; for (var k in NOVEL_CH_COUNTS) t += NOVEL_CH_COUNTS[k]; return t; }
 function novelChapterLabel(c) {
-    if (c === 0) return 'General (whole novel)';
-    var b = novelBook('w2w').chapters[c - 1];
-    return 'Chapter ' + c + (b && b.title ? ': ' + b.title.charAt(0) + b.title.slice(1).toLowerCase() : '');
+    var id = curBook();
+    if (c === 0) return 'General (whole ' + (id === 'w2w' ? 'novel' : 'play') + ')';
+    var tt = w2wTitle(c, id);
+    return bookUnit(id) + ' ' + c + (tt ? ': ' + tt : '');
 }
 function novelChapterOf(q) {
     if (q && q.chapter !== undefined && q.chapter !== null) return parseInt(q.chapter, 10) || 0;
@@ -22488,7 +22551,7 @@ function renderLitExam() {
                 maxScore: state.litQuestions.length,
                 rows: [],
             }) +
-            (state.litSubjectId === 'w2w'
+            (isBookId(state.litSubjectId)
                 ? '<button class="btn btn-green" style="margin-bottom:10px" data-action="w2w-again">Test another chapter</button><button class="btn btn-outline" style="margin-bottom:10px" data-action="lit-exit">Back to Home</button>'
                 : '<button class="btn btn-green" style="margin-bottom:10px" data-action="lit-exit">Back to Home</button>') +
             '<button class="btn btn-outline" data-action="lit-toggle-review">' +
@@ -29465,16 +29528,25 @@ document.addEventListener('click', function(e) {
         return;
     }
 
-    if (action === 'open-w2w') { state.litSubjectId = 'w2w'; setView('w2w-hub'); return; }
-    if (action === 'w2w-back') {
-        if (__viewHistory.length > 0) goBack('home'); else setView(state.authUser ? 'literature' : 'home');
+    if (action === 'open-w2w') { state.bookId = 'w2w'; state.novelId = 'w2w'; state.litSubjectId = 'w2w'; setView('w2w-hub'); return; }
+    if (action === 'open-text') {
+        var otid = el.getAttribute('data-subject');
+        if (!isBookId(otid)) return;
+        state.bookId = otid; state.novelId = otid; state.litSubjectId = otid; state.litChapter = null;
+        setView('text-hub');
         return;
     }
-    if (action === 'w2w-read') { state.novelId = 'w2w'; setView('novel-reader'); return; }
+    if (action === 'w2w-back') {
+        var bb = curBook();
+        if (__viewHistory.length > 0) goBack('home'); else setView(bb !== 'w2w' ? 'literature-texts' : (state.authUser ? 'literature' : 'home'));
+        return;
+    }
+    if (action === 'w2w-read') { state.novelId = curBook(); setView('novel-reader'); return; }
     if (action === 'w2w-test') {
-        state.litSubjectId = 'w2w'; state.litBackView = 'w2w-hub'; state.cbtSelected = ['w2w'];
+        var tb = curBook();
+        state.litSubjectId = tb; state.litBackView = bookHubView(tb); state.cbtSelected = [tb];
         state.litChapter = null; state.litQuestionCount = 25;
-        setView('w2w-practice');
+        setView(bookPracticeView(tb));
         return;
     }
     if (action === 'w2w-pick') {
@@ -29486,7 +29558,8 @@ document.addEventListener('click', function(e) {
     if (action === 'w2w-count') { state.litQuestionCount = parseInt(el.getAttribute('data-value'), 10) || 25; render(); return; }
     if (action === 'w2w-start') {
         if (!state.authUser) { showToast('Create a free account or log in to take the questions.', ''); state.showSignup = true; render(); return; }
-        state.litSubjectId = 'w2w'; state.cbtSelected = ['w2w'];
+        var sb = curBook();
+        state.litSubjectId = sb; state.novelId = sb; state.cbtSelected = [sb];
         if (state.litChapter === null || state.litChapter === undefined) {
             state.litChapter = null;
             if (W2W_COUNTS.indexOf(state.litQuestionCount) === -1) state.litQuestionCount = 25;
@@ -29495,12 +29568,13 @@ document.addEventListener('click', function(e) {
         return;
     }
     if (action === 'w2w-again') {
+        var ab = isBookId(state.litSubjectId) ? state.litSubjectId : curBook();
         if (state.litTimer) { clearInterval(state.litTimer); state.litTimer = null; }
         state.litQuestions = []; state.litIndex = 0; state.litAnswers = [];
         state.litFinished = false; state.litSubmitted = false; state.litHistorySaved = false;
-        state.litSubjectId = 'w2w'; state.cbtSelected = ['w2w']; state.litChapter = null; state.litQuestionCount = 25;
+        state.bookId = ab; state.litSubjectId = ab; state.cbtSelected = [ab]; state.litChapter = null; state.litQuestionCount = 25;
         clearSessionSnapshot();
-        setView('w2w-practice');
+        setView(bookPracticeView(ab));
         return;
     }
     if (action === 'w2w-share') {
