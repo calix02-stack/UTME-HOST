@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v122';
+const CACHE_NAME = 'myutme-cache-v123';
 const CACHE_PREFIX = 'myutme-cache-';
 // Lessons and notes live in their own cache so a release never wipes them.
 const CONTENT_CACHE = 'myutme-content-v1';
@@ -13,6 +13,7 @@ const OPTIONAL_SHELL = ['./manifest.json', './myutme-community.js', './icon-192.
 const CORE_RE = /\/(?:index\.html|offline-db\.js|manifest\.json|icon-192\.png|icon-512\.png)$/;
 const LESSON_RE = /\/lessons\/(?:[^/]+\/)?[^/]+\.(?:html|woff2|ttf|jpg|png)$/i;
 const NOTES_RE = /\/notes-[a-z0-9_-]+\.json$/i;
+const QUESTIONS_RE = /\/questions-[a-z0-9_-]+\.json$/i;
 const FETCH_TIMEOUT_MS = 5000;
 const PAGE_TIMEOUT_MS = 12000;
 const FAST_TIMEOUT_MS = 4000; // when a saved copy exists, only wait this long for the network
@@ -108,6 +109,24 @@ async function notesResponse(request) {
   }
 }
 
+async function questionsResponse(request, event) {
+  // Network first (so students always get the latest questions); if the network fails or is slow to answer,
+  // use the copy saved from last time so a CBT still opens with a bad connection or offline.
+  const u = new URL(request.url);
+  const key = u.origin + u.pathname;
+  const cache = await caches.open(CONTENT_CACHE);
+  const cached = await cache.match(key);
+  try {
+    const res = await timedFetch(request, cached ? 10000 : 0, 'no-store');
+    if (res && res.ok) { event.waitUntil(cache.put(key, res.clone()).catch(() => {})); return res; }
+    if (cached) return cached;
+    return res;
+  } catch (err) {
+    if (cached) return cached;
+    throw err;
+  }
+}
+
 async function isRealLesson(res) {
   try { return (await res.clone().text()).indexOf('lesson-content') !== -1; } catch (_) { return false; }
 }
@@ -158,6 +177,7 @@ self.addEventListener('fetch', event => {
 
   if (LESSON_RE.test(pathname)) { event.respondWith(lessonResponse(request, event)); return; }
   if (NOTES_RE.test(pathname)) { event.respondWith(notesResponse(request)); return; }
+  if (QUESTIONS_RE.test(pathname)) { event.respondWith(questionsResponse(request, event)); return; }
 
   const isQuestionFile = /\.json$/i.test(pathname) &&
     /(eng|phy|chm|bio|math|lit|gov|eco|crs|irs|commerce|account|agric|geog|history|subject|question|topic)/i.test(pathname) &&
