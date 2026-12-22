@@ -9,6 +9,30 @@
   var RAW='https://raw.githubusercontent.com/calix02-stack/UTME-HOST/main/',HEDGE_MS=3500,RAW_TIMEOUT=30000;
   var orig=window.fetch;if(!orig)return;
   var re=/^(?:\.\/)?(questions-[a-z0-9_-]+\.json)(?:\?.*)?$/i;
+  /* Smaller question files (format 'compact-v1') store each question once and list its exam/cbt/mock copies as short rows.
+     Rebuild the normal list here so the rest of the app sees exactly the same data as before. Old-format files pass through. */
+  function expandCompact(d){
+    if(!d||d.format!=='compact-v1'||!d.bases||!d.rows)return d;
+    var out={},k;for(k in d){if(k!=='bases'&&k!=='rows'&&k!=='format')out[k]=d[k]}
+    out.questions=d.rows.map(function(r){
+      var b=d.bases[r.b],o={},f,v;
+      for(f in b){v=b[f];o[f]=Array.isArray(v)?v.slice():v}
+      for(f in r){if(f!=='b')o[f]=r[f]}
+      return o;
+    });
+    return out;
+  }
+  window.__muExpandQ=expandCompact;
+  function wrapResp(r){
+    if(!r||typeof r.json!=='function'||r.__muW)return r;
+    try{
+      var oj=r.json.bind(r),oc=r.clone.bind(r);
+      r.json=function(){return oj().then(expandCompact)};
+      r.clone=function(){return wrapResp(oc())};
+      r.__muW=1;
+    }catch(e){}
+    return r;
+  }
   window.fetch=function(input,init){
     var url=typeof input==='string'?input:(input&&input.url)||'';
     var m=re.exec(url);
@@ -19,7 +43,7 @@
       function win(r,fromRaw){
         if(done)return;done=true;clearTimeout(hedge);clearTimeout(timer);
         if(!fromRaw&&ctrl){try{ctrl.abort()}catch(e){}}
-        resolve(r);
+        resolve(wrapResp(r));
       }
       function lose(){
         if(done)return;
