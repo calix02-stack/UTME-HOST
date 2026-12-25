@@ -249,6 +249,7 @@
     }
 }(window.location));
 </script>
+<script id="mu-gift-route">window.__muSeasonForce=/[?&]greet=(christmas|newyear-eve|newyear)(&|$)/.test(location.search);window.__muGiftRoute=/^\/(gift|promo|christmas|festive)\/?$/i.test(location.pathname)||/[?&]gift(=|&|$)/.test(location.search);</script>
 <script id="install-page">
 /* /install page, built into the app. Visiting yoursite/install shows a one-tap Install screen. */
 (function () {
@@ -26067,6 +26068,7 @@ const ADMIN_TABS = [
     { key: "flagged", label: "🚩 Flagged" },
     { key: "support", label: "💬 Support" },
     { key: "mocks", label: "📝 Mocks" },
+    { key: "gifts", label: "🎄 Gifts" },
 ];
 
 function renderAdmin() {
@@ -26082,6 +26084,7 @@ function renderAdmin() {
 
     let tabBar = "";
     ADMIN_TABS.forEach(function(t) {
+        if (t.key === "gifts" && !(window.muGiftAdminTab && window.muGiftAdminTab())) return;
         const isFlagged = t.key === "flagged";
         const badge = isFlagged && state.flaggedCount > 0 ? ' <span class="flag-badge">' + state.flaggedCount + '</span>'
             : (t.key === 'pfm' && adminPfmPending() > 0 ? ' <span class="flag-badge">' + adminPfmPending() + '</span>' : t.key === 'payments' && adminPendingClaimCount() > 0 ? ' <span class="flag-badge">' + adminPendingClaimCount() + '</span>' : '');
@@ -26105,6 +26108,7 @@ function renderAdmin() {
     else if (state.adminTab === "support") body = renderAdminSupport();
     else if (state.adminTab === "mocks") body = renderAdminMocks();
     else if (state.adminTab === "guestai") body = renderAdminGuestAi();
+    else if (state.adminTab === "gifts") body = (typeof renderAdminGifts === "function" ? renderAdminGifts() : "");
     else body = renderAdminOverview();
 
     return (
@@ -37614,6 +37618,646 @@ document.addEventListener('click', function (e) {
   __cancelLoad();
 }, true);
 </script>
+<style id="mu-gift-css">
+.mu-gf{position:fixed;inset:0;z-index:2147483150;overflow-y:auto;-webkit-overflow-scrolling:touch;color:#fff;font-family:inherit;opacity:0;transition:opacity .35s ease;
+ background:radial-gradient(120% 70% at 50% 0%,#14633f 0%,#0b3a2c 34%,#0a1f33 70%,#2e0b14 100%)}
+.mu-gf.on{opacity:1}
+.mu-gf-in{max-width:460px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(34px + env(safe-area-inset-bottom,0px));box-sizing:border-box;position:relative}
+.mu-gf-x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.mu-gf-art{text-align:center;margin:26px 0 4px;animation:mu-xm-float 4.5s ease-in-out infinite}
+.mu-gf.quiz .mu-gf-art{display:none}
+.mu-gf-art svg{filter:drop-shadow(0 8px 20px rgba(0,0,0,.35))}
+.mu-gf h2{margin:0 0 6px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:30px;line-height:1.12;color:#ffe6a3}
+.mu-gf .sub{margin:0 auto 14px;text-align:center;font-size:14px;line-height:1.5;color:rgba(255,255,255,.88);max-width:370px}
+.mu-gf-cd{display:block;text-align:center;margin:0 auto 14px;font-size:13px;color:#ffd98a;font-weight:700;letter-spacing:.03em}
+.mu-gf-cd b{font-variant-numeric:tabular-nums;font-size:17px;color:#fff}
+.mu-gf-card{background:rgba(255,255,255,.09);border:1px solid rgba(255,217,138,.3);border-radius:16px;padding:14px;margin-bottom:12px}
+.mu-gf-card ul{margin:0;padding:0 0 0 18px;font-size:13.5px;line-height:1.6;color:rgba(255,255,255,.92)}
+.mu-gf-btn{display:block;width:100%;padding:14px;border:0;border-radius:999px;cursor:pointer;font-size:15px;font-weight:800;color:#3a2200;background:linear-gradient(180deg,#ffe9a6,#ffc94d 60%,#f0a523);box-shadow:0 6px 18px rgba(255,190,60,.3);margin-top:6px}
+.mu-gf-btn:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.mu-gf-btn.alt{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none}
+.mu-gf-o{display:block;width:100%;text-align:left;margin:0 0 9px;padding:14px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);color:#fff;font-size:15px;cursor:pointer}
+.mu-gf-o.sel{background:rgba(255,201,77,.24);border-color:#ffc94d;color:#fff3c9;font-weight:700}
+.mu-gf-big{font-size:54px;text-align:center;margin:10px 0 0}
+.mu-gf-sp{display:block;width:34px;height:34px;margin:40px auto;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#ffc94d;animation:mu-gf-spin .8s linear infinite}
+@keyframes mu-gf-spin{to{transform:rotate(360deg)}}
+.mu-gf-cdn{text-align:center;padding-top:calc(60px + env(safe-area-inset-top,0px))}
+.mu-gf-cdn p{font-size:16px;color:#ffd98a;font-weight:800;letter-spacing:.2em;text-transform:uppercase;margin:0 0 10px}
+.mu-gf-cdn b{display:block;font-size:150px;line-height:1;font-weight:900;color:#fff;text-shadow:0 0 40px rgba(255,201,77,.7);animation:mu-gf-pop 1s ease-out}
+@keyframes mu-gf-pop{0%{transform:scale(1.7);opacity:0}25%{opacity:1}100%{transform:scale(.9);opacity:.9}}
+.mu-gf-qh{display:flex;align-items:center;justify-content:space-between;margin:10px 44px 10px 0;font-size:13px;font-weight:800;color:#ffd98a;letter-spacing:.06em}
+.mu-gf-tm{font-size:34px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;line-height:1}
+.mu-gf-tm.low{color:#ff6b6b}
+.mu-gf-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-bottom:16px}
+.mu-gf-bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ffe9a6,#ffc94d)}
+.mu-gf-bar.low i{background:#ff6b6b}
+.mu-gf-qt{font-size:18px;font-weight:700;line-height:1.4;margin:0 0 16px;color:#fff}
+.mu-gf-rv{border-top:1px solid rgba(255,255,255,.18);padding:10px 0;font-size:13px;line-height:1.5}
+.mu-gf-rv p{margin:0 0 4px}.mu-gf-ok{color:#7dffb2;font-weight:700}.mu-gf-no{color:#ff9a9a;font-weight:700}
+.mu-xm-gift{display:block;margin:0 auto 12px;min-width:230px;padding:13px 24px;border:0;border-radius:999px;cursor:pointer;font-size:15px;font-weight:800;color:#fff;background:linear-gradient(180deg,#ff6b6b,#d62839);box-shadow:0 8px 22px rgba(214,40,57,.45),inset 0 1px 0 rgba(255,255,255,.35);animation:mu-xm-pulse 1.8s ease-in-out infinite}
+.mu-xm-gift[hidden]{display:none}
+.mu-gf-cele{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(5,18,28,.86);text-align:center;color:#fff;padding:24px;box-sizing:border-box}
+.mu-gf-cele canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mu-gf-cele-t{position:relative;z-index:2;max-width:340px;animation:mu-gf-pop2 .7s cubic-bezier(.2,.9,.3,1.3)}
+.mu-gf-cele-t h2{font-size:38px;margin:6px 0 6px;background:linear-gradient(90deg,#ff6b6b,#ffd54a,#4be08a,#5ec8ff,#ff6fb1);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.mu-gf-cele-t p{margin:0 0 16px;color:rgba(255,255,255,.9);font-size:15px}
+@keyframes mu-gf-pop2{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+.mu-gf-fab{position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9990;width:56px;height:56px;border-radius:50%;border:2px solid #ffd98a;cursor:pointer;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center;color:#fff;
+ background:linear-gradient(180deg,#ff6b6b,#c91f33);box-shadow:0 8px 22px rgba(201,31,51,.5);animation:mu-xm-pulse 1.8s ease-in-out infinite}
+.mu-gf-fab span{position:absolute;top:-6px;right:-4px;background:#ffd54a;color:#3a2200;font-size:9px;font-weight:900;border-radius:8px;padding:2px 5px;letter-spacing:.04em}
+</style>
+<script id="mu-gift">
+(function(){
+  function sb(){try{return (typeof supabase!=='undefined'&&supabase&&typeof supabase.rpc==='function')?supabase:null}catch(e){return null}}
+  function st(){try{return (typeof state!=='undefined')?state:null}catch(e){return null}}
+  function toast(m,t){try{if(typeof showToast==='function')showToast(m,t||'success')}catch(e){}}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function isAdm(){try{return typeof isAdmin==='function'&&isAdmin()}catch(e){return false}}
+  function errMsg(e,d){return ((e&&e.message)||d||'Something went wrong').replace(/^.*?:\s*/,'')}
+  function inSeason(){if(window.__muSeasonForce)return true;var d=new Date(),m=d.getMonth(),n=d.getDate();return (m===11&&n>=24)||(m===0&&n<=3)}
+  function adminSeason(){if(window.__muSeasonForce)return true;var d=new Date(),m=d.getMonth(),n=d.getDate();return (m===11&&n>=24)||(m===0&&n<=10)}
+  function greetWord(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===0)return 'Happy New Year!';if(m===11&&n>=27)return 'Happy New Year in advance!';return 'Merry Christmas!'}
+  function fmtT(s){s=+s||60;return s%60===0?(s/60)+(s===60?' minute':' minutes'):s+' seconds'}
+  window.muGiftAdminTab=function(){return adminSeason()};
+  var fabOk=false,lastShare=null,pendingGift=false;
+  function waitAuth(){
+    var known=false;try{known=typeof storage!=='undefined'&&storage&&storage.get&&String(storage.get('wasEverLoggedIn'))==='true'}catch(e){}
+    var max=known?6500:1500;
+    return new Promise(function(res){var t0=Date.now();(function chk(){var S=st();if(S&&S.authUser)return res(true);if(Date.now()-t0>=max)return res(false);setTimeout(chk,200)})()});
+  }
+  function whoAmI(){var S=st()||{},n=S.profile&&S.profile.name;if(!n||n==='Guest'){var em=S.authUser&&S.authUser.email;n=em?em.split('@')[0]:'your account'}return n}
+  var cache=null,cacheAt=0;
+  function fetchInfo(force){
+    var c=sb();if(!c)return Promise.resolve(null);
+    if(!force&&cache&&Date.now()-cacheAt<30000)return Promise.resolve(cache);
+    return c.rpc('get_festive_gift').then(function(r){if(r.error||!r.data)return null;cache=r.data;cacheAt=Date.now();fabOk=!!((r.data.open&&!r.data.my)||r.data.my);return r.data}).catch(function(){return null});
+  }
+  window.muGiftAvailable=function(){if(!inSeason())return Promise.resolve(false);return fetchInfo(false).then(function(d){return !!(d&&d.open&&!d.my)})};
+
+  /* ================= student side ================= */
+  var ov=null,body=null,info=null,run=null,tick=0,prevOv='';
+  function boxArt(){
+    return '<svg viewBox="0 0 160 150" width="140" height="130" aria-hidden="true"><defs><linearGradient id="mugB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d6c"/><stop offset="1" stop-color="#c91f33"/></linearGradient></defs>'+
+      '<circle cx="80" cy="70" r="64" fill="rgba(255,217,138,.16)"/><rect x="26" y="62" width="108" height="76" rx="8" fill="url(#mugB)"/><rect x="18" y="46" width="124" height="26" rx="7" fill="#ff7684"/><rect x="72" y="46" width="16" height="92" fill="#ffd54a"/>'+
+      '<path d="M80 46 C60 12 28 20 44 40 C54 52 74 46 80 46Z" fill="#ffd54a"/><path d="M80 46 C100 12 132 20 116 40 C106 52 86 46 80 46Z" fill="#ffc021"/><circle cx="80" cy="46" r="8" fill="#ffe27a"/>'+
+      '<polygon class="mu-xm-tw" points="136,18 139,27 148,28 141,34 143,43 136,38 129,43 131,34 124,28 133,27" fill="#fff3b0"/><polygon class="mu-xm-tw c" points="20,30 22,36 28,37 23,41 25,47 20,43 15,47 17,41 12,37 18,36" fill="#fff3b0"/></svg>';
+  }
+  function open(){
+    if(ov||!inSeason())return;
+    ov=document.createElement('div');ov.className='mu-gf';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+    ov.innerHTML='<div class="mu-gf-in"><button class="mu-gf-x" type="button" data-gf="close" aria-label="Close">\u00D7</button><div class="mu-gf-art">'+boxArt()+'</div><div class="mu-gf-body"></div></div>';
+    document.body.appendChild(ov);body=ov.querySelector('.mu-gf-body');
+    try{prevOv=document.body.style.overflow;document.body.style.overflow='hidden'}catch(e){}
+    ov.addEventListener('click',onClick);
+    requestAnimationFrame(function(){ov&&ov.classList.add('on')});
+    body.innerHTML='<span class="mu-gf-sp"></span><p class="sub">Checking your account...</p>';
+    waitAuth().then(function(){return fetchInfo(true)}).then(function(d){
+      info=d;
+      if(d&&d.my&&d.my.status==='started'&&!run){   // left the page in the middle of an earlier attempt
+        var c=sb();if(c)return c.rpc('finalize_festive_gift').then(function(){return fetchInfo(true)}).then(function(d2){info=d2});
+      }
+    }).then(paint);
+  }
+  function stopRun(){if(run){clearInterval(run.timerId);clearTimeout(run.cdT)}}
+  function close(){
+    if(!ov)return;
+    if(run&&!run.done){
+      if(!confirm('Leave the quiz? Your attempt will be lost and you cannot try again.'))return;
+      stopRun();var c=sb();if(c)c.rpc('finalize_festive_gift').then(function(){cache=null});
+    }
+    run=null;var o=ov;ov=null;body=null;clearInterval(tick);o.classList.remove('on');
+    try{document.body.style.overflow=prevOv}catch(e){}
+    setTimeout(function(){try{o.parentNode&&o.parentNode.removeChild(o)}catch(e){}},400);
+  }
+  window.muGiftOpen=open;
+  function head(t,s){return '<h2>'+t+'</h2><p class="sub">'+s+'</p>'}
+  function setQuiz(on){if(ov)ov.classList[on?'add':'remove']('quiz')}
+  function paint(){
+    if(!body)return;clearInterval(tick);setQuiz(false);
+    var S=st(),my=info&&info.my,N=(info&&info.top_n)||5,h='';
+    if(my&&my.status==='submitted'&&!lastShare)lastShare={score:+my.score||0,total:+my.total||5,secs:null};
+    if(!info){
+      h=head('Gift not ready','This festive gift is not available right now. Please check back soon.')+(isAdm()?'<p class="sub" style="color:#ffd0d0">Admin: run <b>festive-gift.sql</b> in Supabase first.</p>':'')+'<button class="mu-gf-btn alt" data-gf="close">Close</button>';
+    }else if(my&&my.status==='activated'){
+      h='<div class="mu-gf-big">\uD83C\uDF89</div>'+head('Congratulations!','You are one of the top scorers. Your account has been <b>activated for 30 days</b>. Enjoy MyUTME and all the best in your exam!')+'<button class="mu-gf-btn" data-gf="close">Start practising</button>';
+    }else if(my&&my.status==='rejected'){
+      h='<div class="mu-gf-big">\uD83D\uDC9A</div>'+head('Thank you for trying','You did not make the top '+N+' this time, so the free activation did not come to you. But you tried, you worked for it, and we are proud of you. Keep practising, your exam is coming!')+'<button class="mu-gf-btn" data-gf="close">Continue to MyUTME</button>';
+    }else if(my){
+      h='<div class="mu-gf-big">\uD83D\uDCE9</div>'+head('Your score is in!','You scored <b>'+(+my.score||0)+' out of '+(+my.total||5)+'</b>. The top '+N+' scores get a FREE 30-day activation. You will know within 24 hours if you qualified.')+((+my.score||0)>0?'<button class="mu-gf-btn" data-gf="share">Share my score card \uD83C\uDF84</button>':'')+'<button class="mu-gf-btn alt" data-gf="close">Okay</button>';
+    }else if(!S||!S.authUser){
+      h=head('One last step','Your free gift is activated on your <b>MyUTME account</b>. Log in, or create an account (the username you register is the one we activate). You will come straight back here to play.')+'<button class="mu-gf-btn" data-gf="login">I have an account. Log in</button><button class="mu-gf-btn alt" data-gf="signup">I\u2019m new. Create account</button>';
+    }else if(!info.open){
+      h=head('This gift has ended','The time to take part is over. Thank you for your interest, and Merry Christmas!')+'<button class="mu-gf-btn alt" data-gf="close">Close</button>';
+    }else{
+      var secs=info.seconds||30,nq=info.n_questions||5;
+      h=head('Win FREE activation','Score among the <b>top '+N+'</b> and get <b>30 days of MyUTME activation for FREE</b>.')+'<p class="sub" style="margin-top:-6px">Playing as <b>'+esc(whoAmI())+'</b>. Your gift is activated on this account.</p>'+
+        '<span class="mu-gf-cd">Closes in <b id="mu-gf-t">--:--:--</b></span>'+
+        '<div class="mu-gf-card"><ul><li><b>'+nq+' tough general-knowledge questions</b>, 4 options each</li><li><b>'+fmtT(secs)+' in total</b> for all '+nq+' questions. When the time ends, your answers are submitted automatically</li><li><b>One attempt only</b> for everyone</li><li>Highest scores win. A tie goes to the <b>faster</b> player</li><li>Do <b>not</b> close or leave the page once you start</li><li>You will know within 24 hours if you qualified</li></ul></div>'+
+        '<button class="mu-gf-btn" data-gf="start">I\u2019m ready. Start!</button>';
+      body.innerHTML=h;
+      var endMs=Date.now()+(+info.seconds_left||0)*1000;
+      (function cd(){var el=body&&body.querySelector('#mu-gf-t');if(!el){return}var s=Math.max(0,Math.floor((endMs-Date.now())/1000));
+        function p(n){return n<10?'0'+n:''+n}el.textContent=p(Math.floor(s/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60);
+        if(s<=0){info.open=false;paint();return}tick=setTimeout(cd,1000)})();
+      return;
+    }
+    body.innerHTML=h;
+  }
+  function start(){
+    var c=sb();if(!c)return;
+    var b=body.querySelector('[data-gf="start"]');if(b){b.disabled=true;b.textContent='Starting...'}
+    c.rpc('start_festive_gift').then(function(r){
+      if(r.error||!r.data){toast(errMsg(r.error,'Could not start'),'error');cache=null;fetchInfo(true).then(function(d){info=d;paint()});return}
+      run={qs:r.data.questions||[],secs:+r.data.seconds||30,i:0,ans:{},done:false,sub:false,timerId:0,cdT:0,t0:0};
+      cache=null;setQuiz(true);countdown(5);
+    }).catch(function(){toast('Network problem. Please try again.','error');paint()});
+  }
+  function countdown(n){
+    if(!body||!run)return;
+    if(n>0){body.innerHTML='<div class="mu-gf-cdn"><p>Get ready</p><b>'+n+'</b></div>';run.cdT=setTimeout(function(){countdown(n-1)},1000)}
+    else{body.innerHTML='<div class="mu-gf-cdn"><p>Answer fast!</p><b style="font-size:96px">GO!</b></div>';run.cdT=setTimeout(showQ,650)}
+  }
+  function showQ(){
+    if(!body||!run)return;var q=run.qs[run.i],last=run.i>=run.qs.length-1,h='';
+    h+='<div class="mu-gf-qh"><span>QUESTION '+(run.i+1)+' / '+run.qs.length+'</span><span class="mu-gf-tm" id="mu-gf-tm">'+Math.max(0,Math.ceil((run.secs*1000-(run.t0?Date.now()-run.t0:0))/1000))+'</span></div><div class="mu-gf-bar" id="mu-gf-bar"><i></i></div><p class="mu-gf-qt">'+esc(q.q)+'</p>';
+    (q.options||[]).forEach(function(o,i){h+='<button type="button" class="mu-gf-o" data-gf="pick" data-i="'+i+'">'+esc(o)+'</button>'});
+    h+='<button class="mu-gf-btn" data-gf="next">'+(last?'Submit':'Next')+'</button>';
+    body.innerHTML=h;if(!run.t0){run.t0=Date.now();run.timerId=setInterval(tickQ,100)}else tickQ();
+  }
+  function tickQ(){
+    if(!run||!body){return}
+    var rem=run.secs*1000-(Date.now()-run.t0),tm=body.querySelector('#mu-gf-tm'),bar=body.querySelector('#mu-gf-bar');
+    if(tm){tm.textContent=Math.max(0,Math.ceil(rem/1000));tm.classList.toggle('low',rem<=10000)}
+    if(bar){bar.firstChild.style.width=Math.max(0,rem/(run.secs*10))+'%';bar.classList.toggle('low',rem<=10000)}
+    if(rem<=0){finish(true)}
+  }
+  function nextQ(){
+    if(!run)return;
+    if(run.i>=run.qs.length-1){finish()}else{run.i++;showQ()}
+  }
+  function finish(timeUp){
+    var c=sb();if(!c||!run||run.sub)return;run.sub=true;clearInterval(run.timerId);
+    body.innerHTML='<span class="mu-gf-sp"></span><p class="sub">'+(timeUp===true?'Time is up! ':'')+'Submitting your answers...</p>';
+    c.rpc('submit_festive_gift',{p_answers:run.ans}).then(function(r){
+      if(r.error){
+        run.sub=false;body.innerHTML=head('Could not submit',esc(errMsg(r.error,'Please check your network.')))+'<button class="mu-gf-btn" data-gf="retry">Try again</button>';return}
+      run.done=true;cache=null;var dd=r.data||{};lastShare={score:+dd.score||0,total:+dd.total||5,secs:Math.min(run.secs,Math.round((Date.now()-run.t0)/1000))};celebrate(function(){result(dd)});
+    }).catch(function(){run.sub=false;body.innerHTML=head('Network problem','Your answers are safe on this screen. Tap to try again.')+'<button class="mu-gf-btn" data-gf="retry">Try again</button>'});
+  }
+  function result(d){
+    setQuiz(false);var N=(info&&info.top_n)||5,h='<div class="mu-gf-big">'+(d.late?'\u23F1\uFE0F':'\uD83C\uDFAF')+'</div>';
+    h+=head(d.late?'Time ran out':'You scored '+d.score+' / '+d.total,d.late?'Your answers came in after the time allowed, so this attempt scored 0.':'Well done for taking part!');
+    if(d.review&&d.review.length){
+      h+='<div class="mu-gf-card">';
+      d.review.forEach(function(q,n){
+        var ok=q.your===q.correct;
+        h+='<div class="mu-gf-rv"><p><b>'+(n+1)+'. '+esc(q.q)+'</b></p><p class="'+(ok?'mu-gf-ok':'mu-gf-no')+'">'+(ok?'\u2714 Correct: ':'\u2716 Your answer: ')+esc(q.your==null?'(no answer)':q.options[q.your])+'</p>'+(ok?'':'<p class="mu-gf-ok">\u2714 Correct answer: '+esc(q.options[q.correct])+'</p>')+'</div>';
+      });
+      h+='</div>';
+    }
+    h+='<p class="sub">The top '+N+' scores get a FREE 30-day activation. You will know within <b>24 hours</b> if you qualified.</p>'+((+d.score||0)>0?'<button class="mu-gf-btn" data-gf="share">Share my score card \uD83C\uDF84</button>':'')+'<button class="mu-gf-btn alt" data-gf="close">Done</button>';
+    body.innerHTML=h;
+    if(info)info.my={status:'submitted',score:d.score,total:d.total};
+  }
+  function goAuth(mode){
+    pendingGift=true;try{sessionStorage.setItem('mu_gift_pending','1')}catch(e){}
+    close();
+    try{var S=st();S.showLogin=(mode==='login');S.showSignup=(mode==='signup');if(typeof syncUrlForAuth==='function')syncUrlForAuth(mode);if(typeof render==='function')render()}catch(x){}
+  }
+  function onClick(e){
+    var el=e.target.closest&&e.target.closest('[data-gf]');if(!el)return;var a=el.getAttribute('data-gf');
+    if(a==='close'){close();return}
+    if(a==='start'){start();return}
+    if(a==='share'){if(lastShare)shareCard(lastShare,el);return}
+    if(a==='retry'){finish();return}
+    if(a==='login'||a==='signup'){goAuth(a);return}
+    if(a==='pick'&&run){var q=run.qs[run.i],i=+el.getAttribute('data-i');run.ans[q.id]=i;
+      Array.prototype.forEach.call(el.parentNode.querySelectorAll('.mu-gf-o'),function(b){b.classList.toggle('sel',b===el)});return}
+    if(a==='next'){nextQ();return}
+  }
+
+  /* ===== colourful "blow colours" popup on finishing ===== */
+  function celebrate(next){
+    if(!ov){next();return}
+    var reduce=false;try{reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+    var c=document.createElement('div');c.className='mu-gf-cele';
+    c.innerHTML='<canvas></canvas><div class="mu-gf-cele-t"><div style="font-size:64px">\uD83C\uDF84</div><h2>'+greetWord()+'</h2><p>Well done for finishing the challenge!</p><button class="mu-gf-btn" type="button">See my score</button></div>';
+    ov.appendChild(c);
+    var done=false,raf=0,t=0;
+    function end(){if(done)return;done=true;clearTimeout(t);cancelAnimationFrame(raf);try{c.parentNode&&c.parentNode.removeChild(c)}catch(e){}next()}
+    c.querySelector('button').addEventListener('click',end);
+    t=setTimeout(end,reduce?1800:4300);
+    if(reduce)return;
+    var cv=c.querySelector('canvas'),x=cv.getContext&&cv.getContext('2d');if(!x)return;
+    var dpr=Math.min(window.devicePixelRatio||1,2),W=c.clientWidth||360,H=c.clientHeight||640;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+    var cols=['#ff4d5e','#ffd54a','#5ec8ff','#4be08a','#ff6fb1','#ffffff','#ff9f43'],ps=[],f=0,i;
+    function burst(side){for(i=0;i<90;i++){var ang=(side<0?-1.15:-1.99)+(Math.random()-.5)*.8,sp=9+Math.random()*11;ps.push({x:side<0?-10:W+10,y:H+10,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,w:6+Math.random()*7,h:9+Math.random()*8,r:Math.random()*6.28,vr:(Math.random()-.5)*.4,c:cols[(Math.random()*cols.length)|0]})}}
+    burst(-1);burst(1);
+    function loop(){
+      f++;x.clearRect(0,0,W,H);
+      if(f===34){burst(-1);burst(1)}
+      for(i=ps.length-1;i>=0;i--){var p=ps[i];p.vy+=.28;p.vx*=.992;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;
+        if(p.y>H+30){ps.splice(i,1);continue}
+        x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()}
+      raf=requestAnimationFrame(loop);
+    }
+    loop();
+  }
+
+  /* ===== shareable Christmas score card ===== */
+  function loadImg(src){return new Promise(function(res){var im=new Image();im.onload=function(){res(im)};im.onerror=function(){res(null)};im.src=src})}
+  function treeSvg(){
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 232" width="400" height="464"><defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34c97a"/><stop offset="1" stop-color="#0c6a40"/></linearGradient></defs>'+
+      '<polygon points="100,48 146,112 54,112" fill="url(#t)"/><polygon points="100,74 156,152 44,152" fill="url(#t)"/><polygon points="100,104 168,196 32,196" fill="url(#t)"/><rect x="89" y="196" width="22" height="18" rx="2" fill="#7a4a22"/>'+
+      '<polygon points="100,16 105,30 120,31 108,40 112,55 100,46 88,55 92,40 80,31 95,30" fill="#ffd54a" stroke="#fff3b0" stroke-width="1.5"/>'+
+      '<circle cx="100" cy="86" r="5" fill="#ff4d5e"/><circle cx="78" cy="118" r="5" fill="#ffd54a"/><circle cx="124" cy="126" r="5" fill="#5ec8ff"/><circle cx="100" cy="148" r="5" fill="#ff6fb1"/><circle cx="62" cy="166" r="5" fill="#ff4d5e"/><circle cx="92" cy="176" r="5" fill="#ffd54a"/><circle cx="130" cy="170" r="5" fill="#5ec8ff"/><circle cx="148" cy="188" r="5" fill="#ff6fb1"/><circle cx="52" cy="190" r="5" fill="#ffd54a"/><circle cx="108" cy="196" r="5" fill="#ff4d5e"/>'+
+      '<rect x="14" y="188" width="42" height="30" rx="3" fill="#e63946"/><rect x="32" y="188" width="6" height="30" fill="#ffd54a"/><rect x="144" y="196" width="40" height="22" rx="3" fill="#2d8cff"/><rect x="160" y="196" width="6" height="22" fill="#fff"/></svg>';
+  }
+  function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+  function drawCard(sc){
+    return Promise.all([loadImg('icon-192.png'),loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(treeSvg()))]).then(function(im){
+      var W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;var x=cv.getContext('2d'),i;
+      var g=x.createLinearGradient(0,0,W*.35,H);g.addColorStop(0,'#14633f');g.addColorStop(.45,'#0b2f3a');g.addColorStop(1,'#3a0d1a');x.fillStyle=g;x.fillRect(0,0,W,H);
+      var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+      for(i=0;i<150;i++){x.fillStyle='rgba(255,255,255,'+(.25+rnd()*.6)+')';x.beginPath();x.arc(rnd()*W,rnd()*H,1+rnd()*4,0,6.283);x.fill()}
+      x.strokeStyle='rgba(0,0,0,.55)';x.lineWidth=4;x.beginPath();x.moveTo(0,36);x.quadraticCurveTo(W/2,150,W,36);x.stroke();
+      var cols=['#ff4d5e','#ffd54a','#5ec8ff','#4be08a','#ff6fb1'];
+      for(i=0;i<=13;i++){var t=i/13,px=2*(1-t)*t*(W/2)+t*t*W,py=(1-t)*(1-t)*36+2*(1-t)*t*150+t*t*36+12;x.save();x.shadowColor=cols[i%5];x.shadowBlur=34;x.fillStyle=cols[i%5];x.beginPath();x.arc(px,py,15,0,6.283);x.fill();x.restore()}
+      x.textAlign='center';
+      if(im[0]){x.save();rr(x,W/2-70,150,140,140,32);x.clip();x.drawImage(im[0],W/2-70,150,140,140);x.restore();x.strokeStyle='#ffd98a';x.lineWidth=4;rr(x,W/2-70,150,140,140,32);x.stroke()}
+      x.fillStyle='#fff';x.font='800 60px Arial, sans-serif';x.fillText('MyUTME',W/2,im[0]?366:250);
+      var gt=x.createLinearGradient(0,400,0,520);gt.addColorStop(0,'#fff7d6');gt.addColorStop(1,'#e8a02a');x.fillStyle=gt;x.font='italic 800 104px Georgia, serif';x.fillText(greetWord().replace(' in advance',''),W/2,500);
+      if(im[1])x.drawImage(im[1],W/2-170,525,340,394);
+      rr(x,120,950,W-240,230,36);x.fillStyle='rgba(255,255,255,.12)';x.fill();x.strokeStyle='rgba(255,217,138,.7)';x.lineWidth=3;x.stroke();
+      x.fillStyle='#ffd98a';x.font='700 34px Arial, sans-serif';x.fillText('I SCORED',W/2,1004);
+      x.fillStyle='#ffe6a3';x.font='900 150px Arial, sans-serif';x.fillText(sc.score+' / '+sc.total,W/2,1128);
+      if(sc.secs!=null){x.fillStyle='rgba(255,255,255,.85)';x.font='600 32px Arial, sans-serif';x.fillText('in '+sc.secs+' seconds',W/2,1166)}
+      x.fillStyle='#fff';x.font='800 54px Arial, sans-serif';x.fillText('Can you beat me?',W/2,1250);
+      x.fillStyle='#ffd98a';x.font='700 38px Arial, sans-serif';x.fillText('Play now: '+(location.host||'myutme.com.ng')+'/gift',W/2,1304);
+      return cv;
+    });
+  }
+  function shareCard(sc,btn){
+    var label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Preparing your card...'}
+    drawCard(sc).then(function(cv){
+      cv.toBlob(function(blob){
+        if(btn){btn.disabled=false;btn.textContent=label}
+        if(!blob){toast('Could not make the card','error');return}
+        var text='\uD83C\uDF84 '+greetWord()+' I scored '+sc.score+'/'+sc.total+' on the MyUTME festive challenge! Can you beat me? '+(location.origin||'')+'/gift',file=null;
+        try{file=new File([blob],'myutme-score-card.png',{type:'image/png'})}catch(e){}
+        try{if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'MyUTME',text:text}).catch(function(){});return}}catch(e){}
+        var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='myutme-score-card.png';document.body.appendChild(a);a.click();
+        setTimeout(function(){try{a.remove();URL.revokeObjectURL(url)}catch(e){}},1500);toast('Card saved. Share it from your gallery!');
+      },'image/png');
+    }).catch(function(){if(btn){btn.disabled=false;btn.textContent=label}toast('Could not make the card','error')});
+  }
+
+  /* ===== floating gift icon on the home screen (only in season) ===== */
+  var fab=null;
+  function fabTick(){
+    var S=st(),want=inSeason()&&fabOk&&!ov&&S&&S.view==='home';
+    if(want&&!fab){
+      fab=document.createElement('button');fab.className='mu-gf-fab';fab.type='button';fab.setAttribute('aria-label','Festive gift');
+      fab.innerHTML='\uD83C\uDF81<span>FREE</span>';fab.addEventListener('click',function(){open()});document.body.appendChild(fab);
+    }else if(!want&&fab){try{fab.parentNode&&fab.parentNode.removeChild(fab)}catch(e){}fab=null}
+  }
+
+  /* shown once when the admin has decided (activated / rejected) */
+  function checkOutcome(tries){
+    if(!inSeason())return;
+    var S=st();
+    if(!S||!S.authUser||!sb()){if(tries<9)setTimeout(function(){checkOutcome(tries+1)},4000);return}
+    var uid=(S.authUser&&S.authUser.id)||'';
+    fetchInfo(true).then(function(d){
+      var s=d&&d.my&&d.my.status;if(s!=='activated'&&s!=='rejected')return;
+      var key='mu_gf_seen_'+uid;try{if(localStorage.getItem(key)===s)return;localStorage.setItem(key,s)}catch(e){}
+      if(!ov)open();
+    });
+  }
+  window.muGiftCheckOutcome=function(){checkOutcome(0)};
+
+  /* ================= admin side ================= */
+  var adm={loaded:false,loading:false,rows:[],err:null,busy:false,set:null};
+  function when(t){try{return t?new Date(t).toLocaleString():''}catch(e){return ''}}
+  function secs(ms){return ms==null?'-':(ms/1000).toFixed(1)+'s'}
+  function admLoad(){
+    var c=sb();if(!c||adm.loading)return;adm.loading=true;adm.err=null;
+    Promise.all([c.from('festive_gifts').select('*').order('submitted_at',{ascending:true}),c.from('festive_gift_settings').select('*').eq('id',1).maybeSingle()]).then(function(r){
+      if(r[0].error){adm.err=r[0].error.message||'Could not load';adm.rows=[]}else adm.rows=r[0].data||[];
+      adm.set=(r[1]&&r[1].data)||null;adm.loaded=true;adm.loading=false;try{render()}catch(e){}
+    }).catch(function(e){adm.err=(e&&e.message)||'Could not load';adm.loaded=true;adm.loading=false;try{render()}catch(x){}});
+  }
+  function ranked(){
+    return adm.rows.filter(function(r){return r.status!=='started'}).slice().sort(function(a,b){
+      return (b.score-a.score)||((a.time_taken_ms==null?1e12:a.time_taken_ms)-(b.time_taken_ms==null?1e12:b.time_taken_ms))||(new Date(a.submitted_at)-new Date(b.submitted_at));
+    });
+  }
+  function card(r,rank,N){
+    var pend=r.status==='submitted',done=r.status==='activated',rej=r.status==='rejected',top=rank<=N;
+    var pill=done?'<span class="user-status active" style="font-size:9px;white-space:nowrap">\u2705 Activated</span>':rej?'<span class="user-status inactive" style="font-size:9px;white-space:nowrap">\u274C Rejected</span>':'<span class="user-status inactive" style="font-size:9px;white-space:nowrap">\u23F3 Waiting</span>';
+    return '<div class="card" style="margin-bottom:8px'+(top?';border:2px solid #f0a523':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><p style="font-size:14px;font-weight:800;margin:0">#'+rank+' '+esc(r.username||'User')+(top?' <span style="font-size:10px;color:#b87400">\u2B50 TOP '+N+'</span>':'')+'</p><p style="font-size:11px;color:var(--muted);margin:1px 0 0;word-break:break-all">'+esc(r.email||'')+'</p></div>'+pill+'</div>'+
+      '<p style="font-size:13px;margin:8px 0 0"><b>'+r.score+'/'+r.total+'</b> \u00B7 time '+(r.time_taken_ms==null?'left the quiz':secs(r.time_taken_ms))+'</p>'+
+      (done?'<p style="font-size:11px;color:#1f8859;font-weight:700;margin:4px 0 0">Proof: activated for 30 days on '+esc(when(r.activated_at))+'</p>':'')+
+      (rej?'<p style="font-size:11px;color:var(--muted);margin:4px 0 0">Rejected on '+esc(when(r.decided_at))+'</p>':'')+
+      (pend?'<div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-green" style="flex:2;padding:10px;font-size:13px" data-gfa="activate" data-id="'+esc(r.id)+'"'+(adm.busy?' disabled':'')+'>Activate 30 days</button><button class="btn btn-outline" style="flex:1;padding:10px;font-size:13px" data-gfa="reject" data-id="'+esc(r.id)+'"'+(adm.busy?' disabled':'')+'>Reject</button></div>':'')+'</div>';
+  }
+  window.renderAdminGifts=function(){
+    if(!isAdm()||!adminSeason())return '';
+    if(!adm.loaded){admLoad();return '<div class="loading-spinner"><div class="spinner"></div><p>Loading gift entries...</p></div>'}
+    var N=(adm.set&&adm.set.top_n)||5,list=ranked(),started=adm.rows.filter(function(r){return r.status==='started'}).length;
+    var waiting=list.filter(function(r){return r.status==='submitted'}).length;
+    var h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><p class="section-label" style="margin:0">\uD83C\uDF81 Festive Gift ranking</p><button class="mini-btn" style="font-size:10px" data-gfa="refresh">\u21BB Refresh</button></div>';
+    if(adm.err)h+='<div class="card"><p style="font-size:12px;color:#B23420;margin:0 0 6px">Could not load: '+esc(adm.err)+'</p><p style="font-size:11px;color:var(--muted);margin:0">First time? Run <b>festive-gift.sql</b> in Supabase (SQL Editor) once.</p></div>';
+    h+='<div class="card" style="margin-bottom:10px"><p style="font-size:13px;margin:0"><b>'+list.length+'</b> finished \u00B7 <b>'+waiting+'</b> waiting for your decision'+(started?' \u00B7 '+started+' playing now':'')+'</p>'+
+      (adm.set?'<p style="font-size:11px;color:var(--muted);margin:5px 0 0">Closes: '+esc(when(adm.set.ends_at))+' \u00B7 top '+N+' win \u00B7 ranked by score, then speed</p>':'')+
+      '<div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-green" style="flex:1;padding:10px;font-size:12px" data-gfa="bulk-activate"'+(adm.busy?' disabled':'')+'>Activate top '+N+'</button><button class="btn btn-outline" style="flex:1;padding:10px;font-size:12px" data-gfa="bulk-reject"'+(adm.busy?' disabled':'')+'>Reject everyone else</button></div>'+
+      '<p style="font-size:10.5px;color:var(--muted);margin:8px 0 0">Change questions or timing in Supabase \u2192 Table Editor \u2192 festive_gift_questions / festive_gift_settings.</p></div>';
+    h+=list.length?list.map(function(r,i){return card(r,i+1,N)}).join(''):'<p style="font-size:12px;color:var(--faint);text-align:center;padding:12px 0">Nobody has finished yet.</p>';
+    return h;
+  };
+  function activateOne(row){
+    var c=sb(),t0=Date.now();
+    return (typeof loadActivationPlans==='function'?loadActivationPlans():Promise.resolve([])).then(function(){
+      var plans=((st()||{}).activationPlans||[]).filter(function(p){return Number(p.days)===30}).sort(function(a,b){return (Number(a.price)||0)-(Number(b.price)||0)});
+      if(!plans.length)throw new Error('No 30-day plan found. Create a 30-day plan in the Activation tab first.');
+      return c.rpc('admin_activate_user',{p_user:row.user_id,p_plan_id:String(plans[0].id)});
+    }).then(function(r){
+      if(r&&r.error)throw r.error;
+      return c.from('activation_keys').select('id,price').eq('used_by',row.user_id).gte('used_at',new Date(t0-120000).toISOString()).limit(1).then(function(k){
+        if(k&&!k.error&&k.data&&k.data.length&&Number(k.data[0].price)>0)return c.from('activation_keys').update({price:0}).eq('id',k.data[0].id);
+      }).catch(function(){});
+    }).then(function(){
+      return c.from('festive_gifts').update({status:'activated',activated_at:new Date().toISOString(),decided_at:new Date().toISOString()}).eq('id',row.id);
+    }).then(function(u){if(u&&u.error)throw u.error});
+  }
+  function byId(id){return adm.rows.filter(function(r){return String(r.id)===String(id)})[0]}
+  function done(msg,type){adm.busy=false;adm.loaded=false;toast(msg,type||'success');try{if(typeof loadAllUsers==='function')loadAllUsers()}catch(e){}try{render()}catch(e){}}
+  function rejectIds(ids){
+    var c=sb();return c.from('festive_gifts').update({status:'rejected',decided_at:new Date().toISOString()}).in('id',ids).then(function(u){if(u&&u.error)throw u.error});
+  }
+  function act(a,id){
+    var c=sb();if(!c||adm.busy)return;var N=(adm.set&&adm.set.top_n)||5,row=id&&byId(id),list=ranked();
+    if(a==='refresh'){adm.loaded=false;try{render()}catch(x){}return}
+    if(a==='activate'&&row){
+      if(!confirm('Activate '+(row.username||row.email||'this user')+' for 30 days (free)?'))return;
+      adm.busy=true;try{render()}catch(e){}
+      activateOne(row).then(function(){done('Activated for 30 days. Proof saved.')}).catch(function(e){done('Error: '+errMsg(e,'could not activate'),'error')});return;
+    }
+    if(a==='reject'&&row){
+      if(!confirm('Reject '+(row.username||row.email||'this user')+'? They will see a "thanks for trying" message.'))return;
+      adm.busy=true;try{render()}catch(e){}
+      rejectIds([row.id]).then(function(){done('Rejected.')}).catch(function(e){done('Error: '+errMsg(e,'could not reject'),'error')});return;
+    }
+    if(a==='bulk-activate'){
+      var rows=list.slice(0,N).filter(function(r){return r.status==='submitted'});
+      if(!rows.length){toast('No waiting users in the top '+N+'.','error');return}
+      if(!confirm('Activate these '+rows.length+' user(s) for 30 days (free)?\n\n'+rows.map(function(r,i){return (i+1)+'. '+(r.username||r.email)+' ('+r.score+'/'+r.total+')'}).join('\n')))return;
+      adm.busy=true;try{render()}catch(e){}
+      var okN=0,bad=null;
+      rows.reduce(function(p,r){return p.then(function(){return activateOne(r).then(function(){okN++}).catch(function(e){bad=bad||e})})},Promise.resolve()).then(function(){
+        done(okN+' activated'+(bad?'. Some failed: '+errMsg(bad):'.'),bad?'error':'success')});return;
+    }
+    if(a==='bulk-reject'){
+      var rest=list.slice(N).filter(function(r){return r.status==='submitted'}).map(function(r){return r.id});
+      adm.rows.forEach(function(r){if(r.status==='started')rest.push(r.id)});
+      if(!rest.length){toast('Nobody to reject.','error');return}
+      if(!confirm('Reject '+rest.length+' user(s) outside the top '+N+'? They will see a "thanks for trying" message.'))return;
+      adm.busy=true;try{render()}catch(e){}
+      rejectIds(rest).then(function(){done(rest.length+' rejected.')}).catch(function(e){done('Error: '+errMsg(e,'could not reject'),'error')});
+    }
+  }
+  document.addEventListener('click',function(e){
+    var el=e.target.closest&&e.target.closest('[data-gfa]');if(!el)return;act(el.getAttribute('data-gfa'),el.getAttribute('data-id'));
+  });
+
+  /* ================= direct link + outcome popup ================= */
+  function boot(){
+    if(!inSeason())return;
+    try{if(sessionStorage.getItem('mu_gift_pending')==='1')pendingGift=true}catch(e){}
+    setInterval(function(){
+      if(!pendingGift||!inSeason())return;var S=st();
+      if(S&&S.authUser&&!ov){pendingGift=false;try{sessionStorage.removeItem('mu_gift_pending')}catch(e){}open()}
+    },1000);
+    if(window.__muGiftRoute)setTimeout(open,900);
+    setTimeout(function(){checkOutcome(0)},2500);
+    fetchInfo(false).then(function(){fabTick()});
+    setInterval(fabTick,1500);
+  }
+  if(document.readyState==='complete')boot();else window.addEventListener('load',boot);
+})();
+</script>
+
+<style id="mu-season-css">
+.mu-xm{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:inherit;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity .45s ease}
+.mu-xm.on{opacity:1}
+.mu-xm.off{opacity:0;pointer-events:none}
+.mu-xm-christmas{background:radial-gradient(120% 80% at 50% 0%,#14633f 0%,#0b3a2c 38%,#0a1f33 72%,#2e0b14 100%)}
+.mu-xm-eve{background:radial-gradient(120% 80% at 50% 10%,#27307a 0%,#131b52 40%,#0a0d2c 75%,#1f0c3d 100%)}
+.mu-xm-newyear{background:radial-gradient(120% 85% at 50% 15%,#4a1d7a 0%,#1f1050 40%,#080a24 72%,#4a0f3d 100%)}
+.mu-xm-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mu-xm-box{position:relative;z-index:2;width:100%;max-width:440px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:center;
+ padding:calc(36px + env(safe-area-inset-top,0px)) 24px calc(28px + env(safe-area-inset-bottom,0px));box-sizing:border-box;transform:translateY(14px) scale(.97);transition:transform .6s cubic-bezier(.2,.9,.3,1.1)}
+.mu-xm.on .mu-xm-box{transform:none}
+.mu-xm-x{position:absolute;z-index:5;top:calc(12px + env(safe-area-inset-top,0px));right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mu-xm-x:active{transform:scale(.94)}
+.mu-xm-art{display:flex;justify-content:center;margin:0 auto 6px;animation:mu-xm-float 4.5s ease-in-out infinite}
+.mu-xm-art svg{max-width:100%;height:auto;overflow:visible;filter:drop-shadow(0 8px 22px rgba(0,0,0,.35))}
+.mu-xm-kick{font-size:11.5px;letter-spacing:.28em;font-weight:700;color:#ffd98a;margin:6px 0 8px;text-transform:uppercase}
+.mu-xm-title{margin:0 0 10px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;font-size:40px;line-height:1.08;color:#ffe6a3;
+ background:linear-gradient(180deg,#fff7d6 0%,#ffd36a 55%,#e8a02a 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;animation:mu-xm-glow 3s ease-in-out infinite}
+.mu-xm-year{display:block;font-family:'Arial Black',Impact,system-ui,sans-serif;font-style:normal;font-weight:900;font-size:78px;letter-spacing:.02em;line-height:1;margin-top:4px}
+.mu-xm-msg{margin:0 auto 18px;max-width:340px;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,.9)}
+.mu-xm-cd{display:flex;gap:10px;justify-content:center;margin:0 0 20px}
+.mu-xm-cd div{flex:1;max-width:76px;padding:11px 0 9px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,217,138,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mu-xm-cd b{display:block;font-size:28px;font-weight:800;color:#ffe6a3;font-variant-numeric:tabular-nums;line-height:1.1}
+.mu-xm-cd span{display:block;margin-top:3px;font-size:10px;letter-spacing:.16em;color:rgba(255,255,255,.7);font-weight:700}
+.mu-xm-cta{display:inline-block;min-width:230px;padding:15px 28px;border:0;border-radius:999px;cursor:pointer;font-size:16px;font-weight:800;letter-spacing:.02em;color:#3a2200;
+ background:linear-gradient(180deg,#ffe9a6,#ffc94d 60%,#f0a523);box-shadow:0 8px 24px rgba(255,190,60,.38),inset 0 1px 0 rgba(255,255,255,.7);animation:mu-xm-pulse 2.4s ease-in-out infinite}
+.mu-xm-cta:active{transform:scale(.97)}
+.mu-xm-sign{margin-top:16px;font-size:12.5px;color:rgba(255,255,255,.65);letter-spacing:.04em}
+.mu-xm-lights{position:absolute;z-index:3;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;padding:0 6px;pointer-events:none}
+.mu-xm-lights:before{content:"";position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 2px);height:2px;background:rgba(0,0,0,.45)}
+.mu-xm-lights i{position:relative;margin-top:calc(env(safe-area-inset-top,0px) + 3px);width:11px;height:15px;border-radius:50% 50% 55% 55%;background:var(--c);box-shadow:0 0 12px 3px var(--c);animation:mu-xm-tw 1.6s ease-in-out infinite;animation-delay:var(--d)}
+.mu-xm-lights i:nth-child(odd){margin-top:calc(env(safe-area-inset-top,0px) + 9px)}
+.mu-xm-tw{animation:mu-xm-tw 1.8s ease-in-out infinite}
+.mu-xm-tw.b{animation-delay:.5s}.mu-xm-tw.c{animation-delay:1s}.mu-xm-tw.d{animation-delay:1.4s}
+@keyframes mu-xm-tw{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes mu-xm-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes mu-xm-glow{0%,100%{filter:drop-shadow(0 0 6px rgba(255,200,80,.35))}50%{filter:drop-shadow(0 0 16px rgba(255,200,80,.75))}}
+@keyframes mu-xm-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@media (max-height:640px){.mu-xm-art svg{width:130px}.mu-xm-title{font-size:32px}.mu-xm-year{font-size:60px}.mu-xm-msg{margin-bottom:12px}}
+@media (prefers-reduced-motion:reduce){.mu-xm *,.mu-xm{animation:none!important;transition-duration:.01ms!important}}
+</style>
+<script id="mu-season">
+(function(){
+  /*PICK*/
+  function pick(now,forced){
+    if(forced==='off')return null;
+    var y=now.getFullYear(),mo=now.getMonth(),d=now.getDate();
+    if(forced==='christmas')return {mode:'christmas',year:mo===11?y+1:y};
+    if(forced==='newyear-eve')return {mode:'eve',year:mo===0?y:y+1};
+    if(forced==='newyear')return {mode:'newyear',year:mo===11?y+1:y};
+    if(mo===11&&(d===24||d===25))return {mode:'christmas',year:y+1};
+    if(mo===11&&d>=26)return {mode:'eve',year:y+1};
+    if(mo===0&&d<=3)return {mode:'newyear',year:y};
+    return null;
+  }
+  /*ENDPICK*/
+  function star(cx,cy,R,r){var p=[],i,a,rad;for(i=0;i<10;i++){a=-Math.PI/2+i*Math.PI/5;rad=i%2?r:R;p.push((cx+Math.cos(a)*rad).toFixed(1)+','+(cy+Math.sin(a)*rad).toFixed(1))}return p.join(' ')}
+  function artChristmas(){
+    var b=[[100,86,'#ff4d5e','a'],[78,118,'#ffd54a','b'],[124,126,'#5ec8ff','c'],[100,148,'#ff6fb1','d'],[62,166,'#ff4d5e','b'],[92,176,'#ffd54a','a'],[130,170,'#5ec8ff','d'],[148,188,'#ff6fb1','c'],[52,190,'#ffd54a','c'],[108,196,'#ff4d5e','b']];
+    var s='<svg viewBox="0 0 200 232" width="176" height="204" aria-hidden="true"><defs>'+
+      '<linearGradient id="muxT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34c97a"/><stop offset="1" stop-color="#0c6a40"/></linearGradient>'+
+      '<radialGradient id="muxG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient></defs>'+
+      '<circle cx="100" cy="36" r="40" fill="url(#muxG)"/>'+
+      '<polygon points="100,48 146,112 54,112" fill="url(#muxT)"/>'+
+      '<polygon points="100,74 156,152 44,152" fill="url(#muxT)" stroke="#0a5a35" stroke-width="1"/>'+
+      '<polygon points="100,104 168,196 32,196" fill="url(#muxT)" stroke="#0a5a35" stroke-width="1"/>'+
+      '<rect x="89" y="196" width="22" height="18" rx="2" fill="#7a4a22"/>'+
+      '<polygon points="'+star(100,34,19,8)+'" fill="#ffd54a" stroke="#fff3b0" stroke-width="1.5" stroke-linejoin="round"/>';
+    b.forEach(function(o){s+='<circle class="mu-xm-tw '+o[3]+'" cx="'+o[0]+'" cy="'+o[1]+'" r="5" fill="'+o[2]+'"/>'});
+    s+='<rect x="16" y="190" width="40" height="28" rx="3" fill="#e63946"/><rect x="33" y="190" width="6" height="28" fill="#ffd54a"/><rect x="16" y="201" width="40" height="6" fill="#ffd54a"/>'+
+       '<path d="M36 190 q-12 -14 -3 -16 q8 -1 3 16 q5 -17 14 -14 q8 4 -14 14z" fill="#ffd54a"/>'+
+       '<rect x="146" y="196" width="38" height="22" rx="3" fill="#2d8cff"/><rect x="161" y="196" width="6" height="22" fill="#fff"/><rect x="146" y="204" width="38" height="5" fill="#fff"/>'+
+       '</svg>';
+    return s;
+  }
+  function artEve(){
+    var t='',i,a,x1,y1,x2,y2;
+    for(i=0;i<12;i++){a=i*Math.PI/6;x1=100+Math.sin(a)*72;y1=100-Math.cos(a)*72;x2=100+Math.sin(a)*(i%3?82:86);y2=100-Math.cos(a)*(i%3?82:86);t+='<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="#ffd98a" stroke-width="'+(i%3?2:4)+'" stroke-linecap="round"/>'}
+    function hand(deg,len,w,col){var r=deg*Math.PI/180;return '<line x1="100" y1="100" x2="'+(100+Math.sin(r)*len).toFixed(1)+'" y2="'+(100-Math.cos(r)*len).toFixed(1)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"/>'}
+    return '<svg viewBox="0 0 200 200" width="150" height="150" aria-hidden="true"><defs><radialGradient id="muxC" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#2a3a9a"/><stop offset="1" stop-color="#0d1245"/></radialGradient>'+
+      '<linearGradient id="muxR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#e29a1f"/></linearGradient></defs>'+
+      '<circle cx="100" cy="100" r="92" fill="url(#muxR)"/><circle cx="100" cy="100" r="84" fill="url(#muxC)"/>'+t+
+      hand(354,60,6,'#ffe6a3')+hand(359.5,40,7,'#ffffff')+'<circle cx="100" cy="100" r="7" fill="#ffc94d"/>'+
+      '<polygon class="mu-xm-tw" points="'+star(168,28,12,4.5)+'" fill="#fff3b0"/><polygon class="mu-xm-tw c" points="'+star(30,44,8,3)+'" fill="#fff3b0"/><polygon class="mu-xm-tw b" points="'+star(176,150,7,2.6)+'" fill="#fff3b0"/></svg>';
+  }
+  function artNewYear(){
+    function glass(tx,rot,liq){return '<g transform="translate('+tx+',78) rotate('+rot+')">'+
+      '<path d="M-15,-46 L15,-46 L12,-10 Q0,6 -12,-10 Z" fill="rgba(255,255,255,.16)" stroke="#ffeab0" stroke-width="2" stroke-linejoin="round"/>'+
+      '<path d="M-13.2,-30 L13.2,-30 L12,-10 Q0,6 -12,-10 Z" fill="'+liq+'"/>'+
+      '<line x1="0" y1="4" x2="0" y2="34" stroke="#ffeab0" stroke-width="3" stroke-linecap="round"/><path d="M-14,38 Q0,31 14,38" fill="none" stroke="#ffeab0" stroke-width="3" stroke-linecap="round"/>'+
+      '<circle class="mu-xm-tw" cx="-4" cy="-18" r="1.8" fill="#fff"/><circle class="mu-xm-tw c" cx="4" cy="-22" r="1.5" fill="#fff"/><circle class="mu-xm-tw b" cx="0" cy="-12" r="1.4" fill="#fff"/></g>'}
+    return '<svg viewBox="0 0 200 130" width="190" height="124" aria-hidden="true"><defs><linearGradient id="muxL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#e9a92b"/></linearGradient></defs>'+
+      glass(74,17,'url(#muxL)')+glass(126,-17,'url(#muxL)')+
+      '<polygon class="mu-xm-tw" points="'+star(100,24,15,5.5)+'" fill="#fff3b0"/><polygon class="mu-xm-tw c" points="'+star(60,16,7,2.6)+'" fill="#fff3b0"/><polygon class="mu-xm-tw b" points="'+star(142,14,8,3)+'" fill="#fff3b0"/></svg>';
+  }
+  var T=window.__muSeasonTest;
+  if(T){T.pick=pick;T.art={christmas:artChristmas,eve:artEve,newyear:artNewYear};return}
+
+  var forced=null,qm=/[?&]greet=(christmas|newyear-eve|newyear|off)(?:&|$)/.exec(location.search||'');
+  if(qm)forced=qm[1];
+  if(window.__muGiftRoute)return;
+  var pk;try{pk=pick(new Date(),forced)}catch(e){pk=null}
+  if(!pk)return;
+  try{var last=+sessionStorage.getItem('mu_season_t')||0;if(!forced&&Date.now()-last<45000)return}catch(e){}
+
+  var reduce=false;try{reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  var raf=0,tick=0,timer=0,root=null,prevOverflow='',onResize=null;
+
+  function build(){
+    var mode=pk.mode,yr=pk.year,h='',art,kick,title,msg,cta;
+    if(mode==='christmas'){
+      art=artChristmas();kick='From all of us at MyUTME';title='Merry Christmas!';
+      msg='Wishing you and your family joy, peace and plenty of love this Christmas. Rest well today. Your JAMB dream is still on, and we are with you all the way. \uD83C\uDF84';cta='Continue to MyUTME';
+    }else if(mode==='eve'){
+      art=artEve();kick='The countdown has begun';title='New Year is coming!';
+      msg=yr+' is almost here. Make it your year: stay consistent, practise every day, and walk into JAMB ready.';cta='Let\u2019s start preparing';
+    }else{
+      art=artNewYear();kick='A brand new year';title='Happy New Year<span class="mu-xm-year">'+yr+'</span>';
+      msg='New year, new energy! May '+yr+' bring you great scores, open doors and an admission letter with your name on it. Let\u2019s make it happen together.';cta='Start the year strong';
+    }
+    h+='<canvas class="mu-xm-fx"></canvas>';
+    if(mode==='christmas'){
+      var cols=['#ff4d5e','#ffd54a','#5ec8ff','#4be08a','#ff6fb1'],i;h+='<div class="mu-xm-lights">';
+      for(i=0;i<12;i++)h+='<i style="--c:'+cols[i%5]+';--d:'+((i%4)*.4)+'s"></i>';
+      h+='</div>';
+    }
+    h+='<button class="mu-xm-x" type="button" aria-label="Close">\u00D7</button>';
+    h+='<div class="mu-xm-box"><div class="mu-xm-art">'+art+'</div><div class="mu-xm-kick">'+kick+'</div><h2 class="mu-xm-title" id="mu-xm-h">'+title+'</h2><p class="mu-xm-msg">'+msg+'</p>';
+    if(mode==='eve')h+='<div class="mu-xm-cd"><div><b data-k="d">00</b><span>DAYS</span></div><div><b data-k="h">00</b><span>HOURS</span></div><div><b data-k="m">00</b><span>MINS</span></div><div><b data-k="s">00</b><span>SECS</span></div></div>';
+    h+='<button class="mu-xm-gift" type="button" hidden>\uD83C\uDF81 Win FREE activation</button>';
+    h+='<button class="mu-xm-cta" type="button">'+cta+'</button><div class="mu-xm-sign">\u2014 Team MyUTME</div></div>';
+    root=document.createElement('div');root.className='mu-xm mu-xm-'+mode;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','mu-xm-h');
+    root.innerHTML=h;document.body.appendChild(root);
+  }
+
+  function close(){
+    if(!root)return;var r=root;root=null;
+    r.classList.remove('on');r.classList.add('off');
+    cancelAnimationFrame(raf);clearInterval(timer);document.removeEventListener('keydown',onKey,true);if(onResize)window.removeEventListener('resize',onResize);
+    try{document.body.style.overflow=prevOverflow}catch(e){}
+    setTimeout(function(){try{r.parentNode&&r.parentNode.removeChild(r)}catch(e){}},520);
+  }
+  function onKey(e){if(e.key==='Escape')close()}
+
+  function startFx(){
+    var cv=root.querySelector('canvas'),ctx=cv.getContext&&cv.getContext('2d');if(!ctx||reduce)return;
+    var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2),mode=pk.mode,flakes=[],stars=[],sparks=[],conf=[],frame=0,i;
+    function size(){if(!root)return;W=root.clientWidth;H=root.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+    size();onResize=size;window.addEventListener('resize',onResize);
+    var n=mode==='christmas'?90:0;
+    for(i=0;i<n;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*3,v:.5+Math.random()*1.1,p:Math.random()*6.28,s:.4+Math.random()*.8});
+    if(mode!=='christmas')for(i=0;i<60;i++)stars.push({x:Math.random()*W,y:Math.random()*H*.8,r:.4+Math.random()*1.4,p:Math.random()*6.28,s:.02+Math.random()*.04});
+    if(mode==='newyear'){var cc=['#ffd54a','#ff6fb1','#5ec8ff','#4be08a','#ffffff','#ff8a3d'];for(i=0;i<70;i++)conf.push({x:Math.random()*W,y:-Math.random()*H,w:5+Math.random()*5,h:8+Math.random()*7,v:1+Math.random()*2,rot:Math.random()*6.28,vr:(Math.random()-.5)*.2,sw:Math.random()*6.28,c:cc[i%cc.length]})}
+    function burst(x,y,big){
+      var cnt=big?70:44,hue=Math.floor(Math.random()*360),k,a,sp;
+      for(k=0;k<cnt;k++){a=Math.random()*6.283;sp=(big?1.4:1)*(1+Math.random()*3.6);sparks.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:0,max:60+Math.random()*40,h:hue+Math.random()*40-20})}
+      if(sparks.length>650)sparks.splice(0,sparks.length-650);
+    }
+    function loop(){
+      frame++;
+      ctx.clearRect(0,0,W,H);
+      for(i=0;i<flakes.length;i++){var f=flakes[i];f.y+=f.v;f.p+=.02;f.x+=Math.sin(f.p)*f.s;if(f.y>H+5){f.y=-5;f.x=Math.random()*W}ctx.beginPath();ctx.fillStyle='rgba(255,255,255,'+(.45+f.r/7)+')';ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill()}
+      for(i=0;i<stars.length;i++){var s=stars[i];s.p+=s.s;ctx.beginPath();ctx.fillStyle='rgba(255,244,200,'+(.25+.6*Math.abs(Math.sin(s.p)))+')';ctx.arc(s.x,s.y,s.r,0,6.283);ctx.fill()}
+      for(i=0;i<conf.length;i++){var c=conf[i];c.y+=c.v;c.sw+=.05;c.x+=Math.sin(c.sw)*.8;c.rot+=c.vr;if(c.y>H+12){c.y=-12;c.x=Math.random()*W}ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);ctx.fillStyle=c.c;ctx.globalAlpha=.9;ctx.fillRect(-c.w/2,-c.h/2,c.w,c.h);ctx.restore()}
+      if(mode==='newyear'&&frame%38===1)burst(W*(.15+Math.random()*.7),H*(.12+Math.random()*.4),true);
+      if(mode==='eve'&&frame%110===1)burst(W*(.15+Math.random()*.7),H*(.1+Math.random()*.35),false);
+      ctx.globalCompositeOperation='lighter';
+      for(i=sparks.length-1;i>=0;i--){var p=sparks[i];p.l++;p.vx*=.985;p.vy=p.vy*.985+.035;p.x+=p.vx;p.y+=p.vy;if(p.l>p.max){sparks.splice(i,1);continue}
+        ctx.beginPath();ctx.strokeStyle='hsla('+p.h+',100%,'+(60+20*(1-p.l/p.max))+'%,'+(1-p.l/p.max)+')';ctx.lineWidth=2.2;ctx.lineCap='round';ctx.moveTo(p.x-p.vx*2.4,p.y-p.vy*2.4);ctx.lineTo(p.x,p.y);ctx.stroke()}
+      ctx.globalCompositeOperation='source-over';
+      raf=requestAnimationFrame(loop);
+    }
+    if(mode==='newyear')burst(W*.5,H*.28,true);
+    loop();
+  }
+
+  function startCountdown(){
+    var tgt=new Date(pk.year,0,1,0,0,0).getTime();
+    var el={},ks=['d','h','m','s'];ks.forEach(function(k){el[k]=root.querySelector('[data-k="'+k+'"]')});
+    function pad(n){return n<10?'0'+n:''+n}
+    function upd(){
+      var ms=Math.max(0,tgt-Date.now()),s=Math.floor(ms/1000);
+      el.d.textContent=pad(Math.floor(s/86400));el.h.textContent=pad(Math.floor(s%86400/3600));el.m.textContent=pad(Math.floor(s%3600/60));el.s.textContent=pad(s%60);
+      if(ms<=0){clearInterval(timer);var t=root&&root.querySelector('.mu-xm-title');if(t)t.textContent='Happy New Year!'}
+    }
+    upd();timer=setInterval(upd,1000);
+  }
+
+  function show(){
+    if(!document.body||document.getElementById('mu-season-live'))return;
+    try{build()}catch(e){return}
+    root.id='mu-season-live';
+    try{sessionStorage.setItem('mu_season_t',''+Date.now())}catch(e){}
+    try{prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden'}catch(e){}
+    root.querySelector('.mu-xm-x').addEventListener('click',close);
+    root.querySelector('.mu-xm-cta').addEventListener('click',close);
+    var gb=root.querySelector('.mu-xm-gift');
+    if(gb){
+      gb.addEventListener('click',function(){close();setTimeout(function(){try{window.muGiftOpen&&window.muGiftOpen()}catch(e){}},380)});
+      try{if(window.muGiftAvailable)window.muGiftAvailable().then(function(ok){if(ok&&root&&gb)gb.hidden=false}).catch(function(){})}catch(e){}
+    }
+    document.addEventListener('keydown',onKey,true);
+    if(pk.mode==='eve')startCountdown();
+    startFx();
+    requestAnimationFrame(function(){requestAnimationFrame(function(){root&&root.classList.add('on')})});
+  }
+  function go(){setTimeout(show,500)}
+  if(document.readyState==='complete')go();else window.addEventListener('load',go);
+})();
+</script>
+
 </body>
 </html>
 
