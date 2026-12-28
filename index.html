@@ -38189,13 +38189,13 @@ document.addEventListener('click', function (e) {
   function sb(){try{return (typeof supabase!=='undefined'&&supabase&&typeof supabase.rpc==='function')?supabase:null}catch(e){return null}}
   function isAdm(){try{return typeof isAdmin==='function'&&isAdmin()}catch(e){return false}}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  var NODES={stu:{x:.5,y:.09,l:'STUDENTS',s:'phones',c:'#35e0ff'},app:{x:.5,y:.26,l:'APP',s:'screens',c:'#35e0ff'},auth:{x:.17,y:.47,l:'LOGIN',s:'accounts',c:'#b388ff'},
-    api:{x:.5,y:.47,l:'FUNCTIONS',s:'api',c:'#ffd54a'},con:{x:.83,y:.47,l:'CONTENT',s:'questions',c:'#4be08a'},db:{x:.5,y:.74,l:'DATABASE',s:'supabase',c:'#35e0ff',big:1},alr:{x:.17,y:.74,l:'ALERTS',s:'errors',c:'#ff4d5e'}};
+  var NODES={stu:{x:.5,y:.09,l:'PHONES',s:'phones',c:'#35e0ff'},app:{x:.5,y:.26,l:'APP',s:'screens',c:'#35e0ff'},auth:{x:.17,y:.47,l:'LOGIN',s:'accounts',c:'#b388ff'},
+    api:{x:.5,y:.47,l:'SERVER',s:'api',c:'#ffd54a'},con:{x:.83,y:.47,l:'QUESTIONS',s:'questions',c:'#4be08a'},db:{x:.5,y:.74,l:'DATABASE',s:'supabase',c:'#35e0ff',big:1},alr:{x:.17,y:.74,l:'ERRORS',s:'errors',c:'#ff4d5e'}};
   var LINKS=[['stu','app'],['app','auth'],['app','api'],['app','con'],['auth','db'],['api','db'],['app','alr']];
   var ROUTES={app_open:['stu','app'],ping:['stu'],login:['stu','app','auth','db'],signup:['stu','app','auth','db'],questions:['stu','app','con'],content:['stu','app','con'],rpc:['stu','app','api','db'],db_write:['stu','app','api','db'],ai:['stu','app','api']};
   var FAIL=['stu','app','alr'];
   var KC={app_open:'#35e0ff',ping:'#2b7f98',login:'#b388ff',signup:'#b388ff',login_fail:'#ff4d5e',questions:'#4be08a',content:'#4be08a',rpc:'#ffd54a',db_write:'#ffd54a',ai:'#ff9f43',net_error:'#ff4d5e',js_error:'#ff4d5e'};
-  var KL={app_open:'APP OPEN',ping:'PING',login:'LOGIN',signup:'SIGN-UP',login_fail:'LOGIN FAIL',questions:'QUESTIONS',content:'CONTENT',rpc:'FUNCTION',db_write:'DB WRITE',ai:'AI HELPER',net_error:'NET ERROR',js_error:'JS ERROR'};
+  var KL={app_open:'APP OPEN',ping:'PING',login:'LOGIN',signup:'SIGN-UP',login_fail:'LOGIN FAIL',questions:'QUESTIONS',content:'CONTENT',rpc:'SERVER',db_write:'SAVED',ai:'AI HELPER',net_error:'NET ERROR',js_error:'JS ERROR'};
   var ov=null,cv=null,cx=null,raf=0,pollT=0,sumT=0,lastId=0,polling=false,queue=[],packets=[],rings=[],floats=[],act={},flash={},rot={},hits={},linkOff={},recv=[],logs=[],alarms=0,W=0,H=0,AH=0,u=1,lastTs=0,rain=[],prevOv='',bgG=null,setupMsg='';
   function pos(id){var n=NODES[id];return {x:n.x*W,y:52*u+n.y*(AH-52*u-20*u)}}
   function size(){
@@ -38208,7 +38208,7 @@ document.addEventListener('click', function (e) {
     if(ov||!isAdm())return;
     ov=document.createElement('div');ov.className='mu-mc';
     ov.innerHTML='<canvas class="mu-mc-cv"></canvas><div class="mu-mc-top"><b>\u2699 CONTROL ROOM</b><span class="mu-mc-live"><i></i>LIVE</span><button type="button" data-mm="close" aria-label="Close">\u00D7</button></div>'+
-      '<div class="mu-mc-bot"><div class="mu-mc-g"><div><b id="mu-mc-g1">-</b><span>ONLINE NOW</span></div><div><b id="mu-mc-g2">0</b><span>REQ / MIN</span></div><div><b id="mu-mc-g3">0</b><span>ERRORS 1H</span></div><div><b id="mu-mc-g4">0</b><span>ACTIVATED 24H</span></div></div><div class="mu-mc-log" id="mu-mc-log"></div></div><div class="mu-mc-scan"></div>';
+      '<div class="mu-mc-bot"><div class="mu-mc-g"><div><b id="mu-mc-g1">-</b><span>ONLINE NOW</span></div><div><b id="mu-mc-g2">0</b><span>ACTIONS/MIN</span></div><div><b id="mu-mc-g3">0</b><span>ERRORS/HOUR</span></div><div><b id="mu-mc-g4">0</b><span>PAID TODAY</span></div></div><div class="mu-mc-log" id="mu-mc-log"></div></div><div class="mu-mc-scan"></div>';
     document.body.appendChild(ov);try{prevOv=document.body.style.overflow;document.body.style.overflow='hidden'}catch(e){}
     cv=ov.querySelector('canvas');cx=cv.getContext('2d');queue=[];packets=[];rings=[];floats=[];act={};flash={};rot={};hits={};linkOff={};recv=[];logs=[];alarms=0;lastId=0;setupMsg='';
     size();window.addEventListener('resize',size);ov.addEventListener('click',onClick);
@@ -38313,7 +38313,7 @@ document.addEventListener('click', function (e) {
       gearPath(p.x-w/2+20*u,p.y,12.5*u,9,rot[id]||0);cx.stroke();cx.beginPath();cx.arc(p.x-w/2+20*u,p.y,3.5*u,0,6.2832);cx.stroke();
       cx.shadowBlur=0;cx.textAlign='left';cx.fillStyle='#e8fbff';cx.font='bold '+(10.5*u)+'px ui-monospace,Menlo,monospace';cx.fillText(n.l,p.x-w/2+38*u,p.y-4*u);
       cx.fillStyle=id==='alr'?(alarms?'#ff8c97':'#4be08a'):'#6fb9cf';cx.font=(8.5*u)+'px ui-monospace,Menlo,monospace';
-      cx.fillText(id==='alr'?(alarms?alarms+' ALERTS':'ALL CLEAR'):(cnt+' / min'),p.x-w/2+38*u,p.y+10*u);
+      cx.fillText(id==='alr'?(alarms?alarms+' NEW':'ALL CLEAR'):(cnt+' / min'),p.x-w/2+38*u,p.y+10*u);
     }
     cx.restore();
   }
@@ -38344,6 +38344,121 @@ document.addEventListener('click', function (e) {
     return '<div class="card"><p class="section-label" style="margin:0 0 6px">\u2699\uFE0F Control Room</p><p style="font-size:13px;line-height:1.5;margin:0 0 10px">Watch your whole system work live, like a machine: students, login, questions, functions, database and errors. Every real action makes parts move.</p><button class="btn btn-green" data-mm="open">Open Control Room</button><p style="font-size:11px;color:var(--muted);margin:8px 0 0">First time? Run <b>control-room.sql</b> in Supabase (SQL Editor) once.</p></div>';
   };
   document.addEventListener('click',function(e){var el=e.target.closest&&e.target.closest('[data-mm="open"]');if(el)open()});
+})();
+</script>
+<style>
+.mu-mc-gs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 14px;text-align:center;font-size:10px}
+.mu-mc-gs i{display:block;font-style:normal;font-size:44px;line-height:1.1;text-shadow:0 0 14px currentColor;animation:mu-spin linear infinite}
+.mu-mc-gs span{display:block;color:#e8fbff}
+@keyframes mu-spin{to{transform:rotate(360deg)}}
+.mu-mc-g>div{cursor:pointer;box-shadow:inset 0 0 18px rgba(53,224,255,.18),0 0 12px rgba(53,224,255,.2)}
+.mu-mc-snd{margin-right:8px;font-size:16px!important}
+.mu-mc-hint{position:absolute;left:0;right:0;top:61%;text-align:center;font-size:11px;color:#6fb9cf;z-index:3;pointer-events:none}
+.mu-mc-sh{position:absolute;inset:0;z-index:6;overflow-y:auto;background:rgba(4,12,22,.97);padding:calc(14px + env(safe-area-inset-top,0px)) 14px 40px;font-size:13px;line-height:1.5}
+.mu-mc-sh h3{margin:0 0 4px;color:var(--c);letter-spacing:.1em;text-shadow:0 0 10px var(--c)}
+.mu-mc-sh button{float:right;background:none;border:1px solid var(--c);color:var(--c);border-radius:8px;padding:6px 14px}
+.mu-mc-st{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.mu-mc-st div,.mu-mc-sh details{border:1px solid rgba(53,224,255,.28);border-radius:10px;padding:8px;background:rgba(53,224,255,.06)}
+.mu-mc-st b{display:block;font-size:20px;color:#fff}
+.mu-mc-sh details{margin-bottom:7px;overflow-wrap:anywhere}
+.mu-mc-sh details.bad{border-color:#ff4d5e;background:rgba(255,77,94,.08)}
+</style>
+<script id="mu-machine-detail">
+(function(){
+  var P={stu:[.5,.09,'Phones','Your students using the app right now.','#35e0ff',/./],
+    app:[.5,.26,'App','The screens students open, and any screen crashes.','#35e0ff',/^(app_open|js_error)$/],
+    auth:[.17,.47,'Login','Who is signing in, failing to sign in, or joining.','#b388ff',/^(login|signup|login_fail)$/],
+    api:[.5,.47,'Server','Jobs the server runs for the app.','#ffd54a',/^(rpc|ai)$/],
+    con:[.83,.47,'Questions','Which subjects and notes students are opening.','#4be08a',/^(questions|content)$/],
+    db:[.5,.74,'Database','Your stored records, and what is being saved.','#35e0ff',/^(rpc|db_write|login|signup)$/],
+    alr:[.17,.74,'Errors','What failed and how to fix it.','#ff4d5e',/./],
+    paid:[0,0,'Paid today','Accounts activated in the last 24 hours.','#4be08a',/^$/]};
+  var NAME={mu_unread:'Counting unread messages',mu_people:'Updating who is online',app_open:'App opened',ping:'Phone still connected','auth/token':'Signing in','auth/signup':'Creating an account'};
+  var on=true,ac=null,bus,hum,humG,tick=0,last='',times=[];
+  function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+  function nice(e){return NAME[e.meta]||NAME[e.kind]||e.meta||e.kind}
+  function bad(e){return e.ok===false||/fail|error/.test(e.kind)}
+  function clock(d){return new Date(d).toLocaleTimeString()}
+  function fix(e){var m=(e.meta||'')+' '+e.kind;
+    if(e.kind==='login_fail')return 'Usually a wrong password. Reset it if the student asks.';
+    if(/permission|policy|denied/i.test(m))return 'Access refused. Check the table policy in Supabase.';
+    if(/does not exist|not find|PGRST/i.test(m))return 'Something is missing in Supabase. Run its SQL.';
+    if(/net_error|fetch|network|timeout/i.test(m))return 'Weak internet. If many phones show it, check Supabase status.';
+    if(e.kind==='js_error')return 'App bug. Send this exact message to your developer.';
+    return 'Open Supabase Logs and search this name at this time.'}
+  /* sound */
+  function note(f,to,d,type,v,wait){var o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+(wait||0);o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(bus);o.start(n);o.stop(n+d)}
+  function play(t){if(!ac||!on)return;
+    if(t.indexOf('✖')>-1){note(220,200,.18,'square',.09);note(220,180,.25,'square',.09,.24)}
+    else if(/LOGIN|SIGN/.test(t)){note(660,660,.12,'sine',.1);note(990,990,.25,'sine',.1,.12)}
+    else if(/SAVED/.test(t)){note(160,45,.22,'sine',.35);note(900,600,.04,'square',.05,.18)}
+    else if(/SERVER|AI /.test(t)){note(180,720,.3,'sawtooth',.04)}
+    else if(/QUESTIONS|CONTENT/.test(t)){for(var i=0;i<4;i++)note(1400+i*250,900,.04,'triangle',.07,i*.05)}
+    else note(520,480,.07,'triangle',.06)}
+  function start(){
+    if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();bus=ac.createGain();bus.connect(ac.destination);
+      var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=220;humG=ac.createGain();humG.gain.value=.08;hum=ac.createOscillator();hum.type='sawtooth';hum.frequency.value=48;hum.connect(f);f.connect(humG);humG.connect(bus);hum.start()}
+    ac.resume();bus.gain.value=on?1:0;clearTimeout(tick);run()}
+  function run(){
+    if(!document.querySelector('.mu-mc')){if(ac)ac.suspend();return}
+    var n=Date.now();times=times.filter(function(t){return n-t<60000});var busy=Math.min(1,times.length/40);
+    hum.frequency.setTargetAtTime(48+40*busy,ac.currentTime,.5);
+    if(on&&!document.hidden){note(2200,1500,.025,'square',.025);note(110,70,.06,'sine',.12)}
+    tick=setTimeout(run,800-550*busy)}
+  document.addEventListener('visibilitychange',function(){if(ac){document.hidden?ac.suspend():document.querySelector('.mu-mc')&&ac.resume()}});
+  /* details */
+  function box(title,body,red){return '<details class="'+(red?'bad':'')+'"><summary>'+title+'</summary><p>'+body+'</p></details>'}
+  function gears(list){return '<div class="mu-mc-gs">'+list.slice(0,8).map(function(g,i){return '<div data-g="'+i+'" style="color:'+(g.red?'#ff4d5e':'var(--c)')+'"><i style="animation-duration:'+Math.max(1,8-g.n/3)+'s">⚙</i><span>'+esc(g.t)+'<br>'+g.n+'</span></div>'}).join('')+'</div>'}
+  function who(ids){return ids.length?supabase.from('profiles').select('id,full_name,username,department').in('id',ids.slice(0,200)).then(function(r){var m={};(r.data||[]).forEach(function(u){m[u.id]=u});return m}):Promise.resolve({})}
+  function uname(u){return u?esc(u.full_name||u.username||'Student'):'Unknown student'}
+  async function people(){
+    var r=await supabase.from('device_sessions').select('user_id,device_name,last_active').eq('is_active',true).gt('last_active',new Date(Date.now()-6e5).toISOString()).order('last_active',{ascending:false});
+    if(r.error)throw r.error;var by={};(r.data||[]).forEach(function(d){if(!by[d.user_id])by[d.user_id]=d});
+    var ids=Object.keys(by),m=await who(ids);
+    return '<h4>Online in the last 10 minutes: '+ids.length+'</h4>'+ids.map(function(i){var u=m[i];return box('🟢 '+uname(u),'Username: '+esc(u&&u.username)+'<br>Department: '+esc(u&&u.department||'not set')+'<br>Phone: '+esc(by[i].device_name)+'<br>Last seen: '+clock(by[i].last_active))}).join('')}
+  async function paid(){
+    var r=await supabase.from('activation_keys').select('used_by,used_by_username,used_at,plan_name,price').eq('is_used',true).gt('used_at',new Date(Date.now()-864e5).toISOString()).order('used_at',{ascending:false});
+    if(r.error)throw r.error;var d=r.data||[],m=await who(d.map(function(k){return k.used_by}).filter(Boolean));
+    return d.map(function(k){return box('✅ '+(m[k.used_by]?uname(m[k.used_by]):esc(k.used_by_username)),'Plan: '+esc(k.plan_name)+'<br>Price: ₦'+esc(k.price)+'<br>Time: '+new Date(k.used_at).toLocaleString())}).join('')||'<p>Nobody was activated in the last 24 hours.</p>'}
+  async function records(){
+    var T=[['profiles','Student accounts'],['activation_keys','Activation keys'],['payment_claims','Payment requests'],['mu_messages','Group messages'],['support_messages','Support messages'],['flagged_questions','Reported questions']];
+    var c=await Promise.all(T.map(function(t){return supabase.from(t[0]).select('*',{count:'exact',head:true})}));
+    return '<div class="mu-mc-st">'+T.map(function(t,i){return '<div><b>'+(c[i].error?'–':c[i].count)+'</b>'+t[1]+'</div>'}).join('')+'</div>'}
+  async function events(id){
+    var r=await supabase.from('activity_log').select('created_at,kind,meta,ok,ms,sid').gt('created_at',new Date(Date.now()-36e5).toISOString()).order('created_at',{ascending:false}).limit(1000);
+    if(r.error)throw r.error;
+    var a=(r.data||[]).filter(function(e){return id==='alr'?bad(e):P[id][5].test(e.kind)}),g={};
+    a.forEach(function(e){var k=(bad(e)?'!':'')+nice(e);(g[k]=g[k]||[]).push(e)});
+    var list=Object.keys(g).map(function(k){return {t:nice(g[k][0]),n:g[k].length,red:k[0]==='!',l:g[k]}}).sort(function(x,y){return y.red-x.red||y.n-x.n});
+    if(!list.length)return '<p>Nothing happened here in the last hour.</p>';
+    return '<h4>Machines running inside (last hour)</h4>'+gears(list)+list.map(function(x,i){var e=x.l[0];
+      return '<div id="mu-g'+i+'">'+box((x.red?'✖ ':'✔ ')+esc(x.t)+' × '+x.n,'Recorded as: '+esc(e.kind+' '+(e.meta||''))+x.l.slice(0,10).map(function(v){return '<br>'+clock(v.created_at)+(v.ms!=null?' took '+v.ms+' ms':'')+' (phone '+esc(String(v.sid||'').slice(-4))+')'}).join('')+(x.red?'<br><b>Fix:</b> '+fix(e):''),x.red)+'</div>'}).join('')}
+  async function show(id){
+    var ov=document.querySelector('.mu-mc');if(!ov)return;var p=P[id],sh=ov.querySelector('.mu-mc-sh')||ov.appendChild(document.createElement('div'));
+    sh.className='mu-mc-sh';sh.style.setProperty('--c',p[4]);
+    var head='<button type="button" data-x>Back</button><h3>'+p[2]+'</h3><div>'+p[3]+'</div>';sh.innerHTML=head+'<p>Opening the machine…</p>';sh.dataset.id=id;
+    var jobs=id==='paid'?[paid()]:id==='stu'?[people()]:id==='db'?[records(),events(id)]:[events(id)];
+    var out=await Promise.all(jobs.map(function(j){return j.catch(function(x){return '<p>Could not load: '+esc(x.message)+'</p>'})}));
+    if(sh.dataset.id===id)sh.innerHTML=head+out.join('')}
+  document.addEventListener('click',function(ev){
+    var t=ev.target;if(t.closest('[data-mm="open"]')){start();return}
+    var ov=t.closest('.mu-mc');if(!ov)return;
+    if(t.hasAttribute('data-x')){t.parentNode.remove();return}
+    if(t.hasAttribute('data-s')){on=!on;t.textContent=on?'🔊':'🔇';start();return}
+    var g=t.closest('[data-g]');if(g){var el=ov.querySelector('#mu-g'+g.dataset.g);el.firstChild.open=true;el.scrollIntoView({behavior:'smooth'});return}
+    var tile=t.closest('.mu-mc-g>div');if(tile){show(['stu','app','alr','paid'][[].indexOf.call(tile.parentNode.children,tile)]);return}
+    if(t.className!=='mu-mc-cv')return;
+    var W=ov.clientWidth,AH=ov.clientHeight*.63,u=Math.max(.6,Math.min(W/390,AH/520));
+    for(var id in P){if(id==='paid')continue;var R=id==='db'?62*u:0;
+      if(Math.abs(ev.clientX-P[id][0]*W)<(R||56*u)&&Math.abs(ev.clientY-(52*u+P[id][1]*(AH-72*u)))<(R||28*u)){show(id);return}}
+  });
+  new MutationObserver(function(){
+    var ov=document.querySelector('.mu-mc');if(!ov)return;
+    if(!ov.querySelector('[data-s]')){var x=ov.querySelector('[data-mm="close"]');if(!x)return;var b=document.createElement('button');b.type='button';b.className='mu-mc-snd';b.setAttribute('data-s','');b.textContent=on?'🔊':'🔇';b.setAttribute('aria-label','Sound');x.parentNode.insertBefore(b,x);
+      var h=document.createElement('div');h.className='mu-mc-hint';h.textContent='Tap any machine or number to open it';ov.appendChild(h)}
+    var l=ov.querySelector('#mu-mc-log');l=l&&l.lastElementChild;
+    if(l&&l.textContent!==last){last=l.textContent;times.push(Date.now());play(last)}
+  }).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 <style id="mu-season-css">
@@ -38557,6 +38672,70 @@ document.addEventListener('click', function (e) {
 })();
 </script>
 
+<style>
+.aa{background:radial-gradient(120% 70% at 50% 0,#0d2c46,#040a12);color:#e8fbff;border-radius:20px;padding:10px;font-family:ui-monospace,Menlo,monospace}
+.aa-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:#35e0ff;letter-spacing:.14em;font-weight:800}
+.aa button{font:inherit;color:inherit;cursor:pointer}
+.aa-g{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:minmax(72px,calc((100dvh - 270px)/6));gap:7px}
+.aa-t{grid-column:span 2;background:rgba(53,224,255,.07);border:1px solid var(--c);border-radius:14px;box-shadow:inset 0 0 18px -6px var(--c),0 0 10px -4px var(--c);padding:6px;overflow:hidden;min-width:0}
+.aa-t b{display:block;font-size:21px;overflow-wrap:anywhere}.aa-t span{font-size:10px;color:#9fd4e6}
+.aa-big{grid-column:span 4;grid-row:span 2}.aa-big b{font-size:30px}.aa-w{grid-column:span 3}
+.aa-bars{display:flex;align-items:flex-end;gap:4px;height:38%;margin-top:6px}.aa-bars i{flex:1;background:var(--c);border-radius:3px;min-height:3px}
+.aa-ring{width:62px;height:62px;border-radius:50%;margin:auto;display:grid;place-items:center;background:conic-gradient(var(--c) var(--p),#16324a 0)}
+.aa-ring em{width:48px;height:48px;border-radius:50%;background:#061a2a;display:grid;place-items:center;font-style:normal;font-weight:800}
+.aa-sh{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;background:#050f1c;color:#e8fbff;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 40px}
+.aa-sh button{border:1px solid #35e0ff;background:none;color:#35e0ff;border-radius:10px;padding:8px 16px;margin:0 8px 10px 0}
+.aa-sh div.r{border:1px solid rgba(53,224,255,.28);border-radius:10px;padding:9px;margin-bottom:6px;font-size:13px;overflow-wrap:anywhere}
+.aa-more{margin-top:10px}
+</style>
+<script id="mu-analytics-machine">
+(function(){
+  var old=window.renderAdminAnalytics;if(typeof old!=='function')return;
+  var panels={};
+  function e(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+  function row(a,b){return '<div class="r"><b>'+e(a)+'</b><br>'+e(b)+'</div>'}
+  function day(t){return t?new Date(t).toLocaleDateString():'unknown'}
+  function user(u,extra){return row(u.full_name||u.username||u.email||'Student',extra)}
+  function list(a,f){return a.slice(0,100).map(f).join('')||'<p>Nothing here yet.</p>'}
+  window.renderAdminAnalytics=function(){
+    var full=old.apply(this,arguments),d=state.analyticsData;
+    if(state.analyticsLoading||!d)return full;
+    var all=state.allUsers||[],now=Date.now(),N=adashNaira;
+    var active=all.filter(function(u){return u.is_active&&(!u.activation_expiry||new Date(u.activation_expiry)>now)});
+    var soon=active.filter(function(u){return u.activation_expiry&&new Date(u.activation_expiry)-now<7*864e5});
+    var fresh=all.filter(function(u){return u.created_at&&now-new Date(u.created_at)<7*864e5});
+    var pct=d.totalUsers?Math.round(d.activated/d.totalUsers*100):0;
+    var bars=function(o){var m=Math.max.apply(null,d.days.map(function(k){return o[k]}).concat(1));return '<div class="aa-bars">'+d.days.map(function(k){return '<i style="height:'+o[k]/m*100+'%"></i>'}).join('')+'</div>'};
+    var pay=function(p){return row(p.name+' · '+N(p.amount),p.plan+' · '+day(p.when)+' · '+p.method)};
+    var go=function(tab){return '<button data-action="admin-tab" data-tab="'+tab+'">Open and handle</button>'};
+    panels={
+      rev:['Revenue',row('All time',N(d.revenueAll))+row('Last 7 days',N(d.revenueRange))+Object.keys(d.byPlan).map(function(n){return row(n,d.byPlan[n].n+' sales · '+N(d.byPlan[n].amt))}).join('')+'<h4>Each day</h4>'+d.days.map(function(k){return row(day(k+'T00:00'),N(d.sales[k]))}).join('')],
+      users:['All students',list(all,function(u){return user(u,'Joined '+day(u.created_at))})],
+      act:['Activated students',list(active,function(u){return user(u,u.activation_expiry?'Ends '+day(u.activation_expiry):'No end date')})],
+      fresh:['New this week',list(fresh,function(u){return user(u,'Joined '+day(u.created_at))})],
+      soon:['Ending within 7 days',list(soon,function(u){return user(u,'Ends '+day(u.activation_expiry)+'. Remind them to renew.')})],
+      pays:['Payments',list(d.payments,pay)],
+      keys:['Activation keys',row('Used',d.keysUsed)+row('Not used yet',d.keysUnused)],
+      pend:['Pending payments',row('Waiting for you',d.pendingClaims)+go('payments')],
+      sup:['Unread support',row('Unread messages',d.unreadSupport)+go('support')],
+      flag:['Reported questions',row('Not yet fixed',d.flagged)+go('flagged')]
+    };
+    var t=function(k,label,val,col,cls,extra){return '<button class="aa-t '+(cls||'')+'" style="--c:'+col+'" data-aa="'+k+'"><span>'+label+'</span><b>'+val+'</b>'+(extra||'')+'</button>'};
+    return '<div class="aa"><div class="aa-top">⚙ BUSINESS MACHINE<button class="aa-t" style="--c:#35e0ff" data-action="analytics-refresh">↻</button></div><div class="aa-g">'+
+      t('rev','Total revenue',N(d.revenueAll),'#4be08a','aa-big','<span>'+N(d.revenueRange)+' in 7 days</span>'+bars(d.sales))+
+      '<button class="aa-t" style="--c:#b388ff;grid-row:span 2" data-aa="act"><div class="aa-ring" style="--p:'+pct+'%"><em>'+pct+'%</em></div><span>'+d.activated+' activated</span></button>'+
+      t('users','Students',d.totalUsers,'#35e0ff')+t('fresh','New this week',d.newUsers,'#35e0ff','',bars(d.signups))+t('soon','Ending soon',soon.length,'#ff9f43')+
+      t('pays','Payments',d.payments.length,'#4be08a','aa-w')+t('keys','Unused keys',d.keysUnused,'#ffd54a','aa-w')+
+      t('pend','Pending pay',d.pendingClaims,d.pendingClaims?'#ff4d5e':'#35e0ff')+t('sup','Support',d.unreadSupport,d.unreadSupport?'#ff4d5e':'#35e0ff')+t('flag','Reports',d.flagged,d.flagged?'#ff4d5e':'#35e0ff')+
+      '</div></div><details class="aa-more"><summary>Full report and revenue filter</summary>'+full+'</details>';
+  };
+  document.addEventListener('click',function(ev){
+    var t=ev.target.closest('[data-aa]'),sh=document.querySelector('.aa-sh');
+    if(t&&panels[t.dataset.aa]){var p=panels[t.dataset.aa];if(sh)sh.remove();sh=document.body.appendChild(document.createElement('div'));sh.className='aa-sh';sh.innerHTML='<button data-aax>Back</button><h3>'+p[0]+'</h3>'+p[1];return}
+    if(sh&&ev.target.closest('[data-aax],.aa-sh [data-action]'))setTimeout(function(){sh.remove()},0);
+  });
+})();
+</script>
 </body>
 </html>
 
