@@ -38671,24 +38671,8 @@ document.addEventListener('click', function (e) {
 })();
 </script>
 
-<style>
-.aa-fit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}
-.aa-fit>*{grid-column:1/-1;margin:0!important;min-width:0}
-.aa-fit>:nth-child(2){padding:10px 12px 6px!important}
-.aa-fit>:nth-child(2)>div:last-child,.aa-fit>:nth-child(4)>div:last-child{zoom:.65;margin-top:4px}
-.aa-fit>:nth-child(3)>div{padding:7px!important}
-.aa-fit>:nth-child(n+4){padding:9px!important}
-.aa-fit>:nth-child(4),.aa-fit>:nth-child(5),.aa-fit>:nth-child(7),.aa-fit>:nth-child(8){grid-column:span 1;max-height:160px;overflow-y:auto}
-.aa-fit>:nth-child(6){max-height:105px;overflow-y:auto}
-.aa-fit>:nth-child(7)>div{flex-direction:column;gap:4px!important}
-.aa-fit>:nth-child(7)>div>div{padding:3px!important}
-</style>
 <script id="mu-fit-and-novels">
 (function(){
-  /* analytics: your design, made to fit one screen */
-  var old=window.renderAdminAnalytics;
-  if(typeof old==='function')window.renderAdminAnalytics=function(){
-    var h=old.apply(this,arguments);return (state.analyticsLoading||!state.analyticsData)?h:'<div class="aa-fit">'+h+'</div>'};
   /* novel texts with no questions */
   var known={};
   function head(name){return new Promise(function(res){var x=new XMLHttpRequest();x.open('HEAD',name);x.onload=function(){res(x.status)};x.onerror=function(){res(0)};x.send()})}
@@ -38697,8 +38681,6 @@ document.addEventListener('click', function (e) {
     var a=await head('questions-'+id+'.json');if(a!==404)return true;
     return (await head(id+'.json'))!==404}
   function mark(){
-    var box=document.querySelector('.aa-fit');
-    if(box&&!box.dataset.z){box.dataset.z=1;var free=window.innerHeight-box.getBoundingClientRect().top-70;box.style.zoom=Math.max(.75,Math.min(1,free/box.offsetHeight))}
     document.querySelectorAll('.jn-card[data-action="set-novel"]:not([data-q])').forEach(function(c){
       var id=c.dataset.subject;c.dataset.q=1;
       (known[id]||(known[id]=has(id))).then(function(ok){if(ok)return;c.dataset.none=1;c.style.opacity=.5;c.insertAdjacentHTML('beforeend','<small style="display:block">No questions yet</small>')})})}
