@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'myutme-cache-v123';
+const CACHE_NAME = 'myutme-cache-v130';
 const CACHE_PREFIX = 'myutme-cache-';
 // Lessons and notes live in their own cache so a release never wipes them.
 const CONTENT_CACHE = 'myutme-content-v1';
@@ -251,8 +251,7 @@ self.addEventListener('push', event => {
   const title = payload.title || 'MyUTME';
   const options = {
     body: payload.body || 'You have a new update from MyUTME.',
-    icon: './icon-192.png',
-    badge: './icon-192.png',
+    badge: './icon-badge-96.png',
     data: { url: payload.url || (payload.data && payload.data.url) || './' },
     tag: payload.tag || 'myutme-notification',
     renotify: Boolean(payload.renotify)
