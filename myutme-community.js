@@ -134,7 +134,7 @@
     try {
       if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
       var reg = await navigator.serviceWorker.ready;
-      reg.showNotification(title, { body: body, icon: 'icon-192.png', badge: 'icon-192.png', tag: tag || 'mu-community', renotify: true, data: { url: './' } });
+      reg.showNotification(title, { body: body, badge: 'icon-badge-96.png', tag: tag || 'mu-community', renotify: true, data: { url: './' } });
     } catch (e) {}
   }
   function errKind(e) {
