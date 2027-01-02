@@ -466,7 +466,20 @@
         // Passages are English-only in this app; subject_id isn't passed
         // at call sites, so it's fixed to 'eng' to match savePassageOffline.
         var id = 'eng_' + mode + '_' + batchNumber;
-        return storeGet('passages', id).then(function (p) { return p || null; });
+        var fromFile = function () {
+            // Backup: the phone has no saved copy, so read it from questions-eng.json.
+            return fetch('questions-eng.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                var p = ((d && d.passages) || []).filter(function (x) {
+                    return x.mode === mode && Number(x.batch_number) === Number(batchNumber);
+                })[0];
+                if (!p) return null;
+                OfflineDB.savePassageOffline(Object.assign({ subject_id: 'eng' }, p)).catch(function () {});
+                return p;
+            }).catch(function () { return null; });
+        };
+        return storeGet('passages', id).then(function (p) {
+            return (p && p.passage_text) ? p : fromFile();
+        }, fromFile);
     };
 
     OfflineDB.savePassageOffline = function (data) {
