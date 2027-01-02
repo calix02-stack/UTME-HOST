@@ -12872,6 +12872,9 @@ function applyNotifRows(data) {
         const hasContent = !!((n.title && n.title.trim()) || (n.body && n.body.trim()));
         return isForThisUser && hasContent;
     });
+    // Quick Notify: home screen only, for 24 hours. Never in the bell list or the number.
+    state.quickList = state.notifsList.filter(function(n) { return n.kind === 'quick'; });
+    state.notifsList = state.notifsList.filter(function(n) { return n.kind !== 'quick'; });
     state.notifsLoaded = true;
     // The saved "already read" list can still be empty if this ran before the app finished starting.
     if (!state.readNotifs.length) {
@@ -12949,47 +12952,21 @@ function pushNotifReads(ids) {
 async function loadNotifications() {
     const key = notifCacheKey();
     const cached = loadOfflineCache(key) || [];
-    if (cached.length && state.view !== 'notifications' && Date.now() - Number(storage.get('notifAt_' + key) || 0) < 10 * 60 * 1000) { applyNotifRows(cached); return; }
+    if (cached.length && state.view !== 'notifications' && Date.now() - Number(storage.get('notifAt_' + key) || 0) < 60 * 1000) { applyNotifRows(cached); return; }
     storage.set('notifAt_' + key, String(Date.now()));
-    const lastFull = Number(storage.get('notifsFullAt_' + key) || 0);
-    const needFull = !cached.length || (Date.now() - lastFull > 24 * 3600 * 1000);
     try {
         await pullNotifReads();
-        let q = supabase.from('notifications')
-            .select('id,title,body,image_url,target_user_id,created_at')
-            .order('created_at', { ascending: false }).limit(60);
-        if (!needFull) q = q.gt('created_at', cached[0].created_at);
-        const { data, error } = await withNetworkTimeout(q, 8000, 'Notifications load');
+        let q = supabase.from('notifications').select('*');
+        q = state.authUser ? q.or('target_user_id.is.null,target_user_id.eq.' + state.authUser.id) : q.is('target_user_id', null);
+        const { data, error } = await withNetworkTimeout(q.order('created_at', { ascending: false }).limit(60), 8000, 'Notifications load');
         if (error) { console.warn("Load notifications error:", error); applyNotifRows(cached); return; }
-        let rows;
-        if (needFull) {
-            rows = data || [];
-            storage.set('notifsFullAt_' + key, String(Date.now()));
-        } else {
-            const have = {};
-            cached.forEach(function(x) { have[String(x.id)] = 1; });
-            const _fresh = (data || []).filter(function(x) { return !have[String(x.id)]; });
-            rows = _fresh.concat(cached);
-            // Drop anything the admin has deleted since this device last looked (tiny id-only check).
-            try {
-                const _live = await withNetworkTimeout(supabase.from('notifications').select('id,created_at').order('created_at', { ascending: false }).limit(60), 8000, 'Notifications check');
-                if (!_live.error && _live.data) {
-                    const _ids = {};
-                    _live.data.forEach(function(x) { _ids[String(x.id)] = 1; });
-                    const _oldest = _live.data.length >= 60 ? _live.data[_live.data.length - 1].created_at : null;
-                    rows = rows.filter(function(x) { return _ids[String(x.id)] || (_oldest && x.created_at < _oldest); });
-                }
-            } catch (_) {}
-            try {
-                const _mine = _fresh.filter(function(n) { return !n.target_user_id || (state.authUser && n.target_user_id === state.authUser.id); });
-                if (_mine.length && cached.length) {
-                    showInAppNotificationBanner(_mine[0]);
-                }
-            } catch (_) {}
-        }
-        rows = rows.slice(0, 60);
+        const rows = data || [];
+        const have = {};
+        cached.forEach(function(x) { have[String(x.id)] = 1; });
+        const fresh = rows.filter(function(x) { return !have[String(x.id)]; });
         saveOfflineCache(key, rows);
         applyNotifRows(rows);
+        if (fresh.length && cached.length) showInAppNotificationBanner(fresh[0]);
     } catch (e) {
         console.warn("Load notifications exception:", e);
         applyNotifRows(cached);
@@ -13802,6 +13779,7 @@ function restoreSessionSnapshot() {
             storage.remove(SNAPSHOT_KEY);
             return false;
         }
+        if (snap.view === 'profile' || snap.view === 'profile-edit') return false;
         Object.assign(state, snap);
         return true;
     } catch (e) {
@@ -18766,7 +18744,7 @@ function renderNotifyModal() {
         '<div class="flag-overlay" data-action="notify-close">' +
         '<div class="flag-modal" data-action="prevent-close">' +
         '<h3>🔔 Send Notification to ' + esc(data.username) + '</h3>' +
-        '<p class="sub">Sends both an in-app notification and a real device push to ' + ((data.userIds || []).length > 1 ? 'these users' : 'this user') + ' only.</p>' +
+        '<p class="sub">Quick notify: phone push, plus the home screen for 24 hours, for ' + ((data.userIds || []).length > 1 ? 'these users' : 'this user') + ' only.</p>' +
         '<label class="field-label">Title</label>' +
         '<input id="notify-title-input" class="field" placeholder="Notification title" style="margin-bottom:6px" />' +
         '<label class="field-label">Body</label>' +
@@ -20552,6 +20530,15 @@ function renderHomeQuickTools() {
     }).join('') + '</div>' + (((state.toolOpen && state.toolOpen.home) || '') ? '<div class="card home-tool-panel"><div style="display:flex;justify-content:flex-end;margin:-2px 0 5px"><button type="button" data-action="tool-open" data-place="home" data-tool="" aria-label="Close tool" title="Close" style="width:30px;height:30px;border-radius:9px;background:var(--bg);color:var(--muted);font-size:19px;line-height:1">×</button></div>' + toolPanel(state.toolOpen.home) + '</div>' : '');
 }
 
+function renderQuickNotices() {
+    const day = 24 * 3600 * 1000;
+    return (state.quickList || []).filter(function(n) { return Date.now() - new Date(n.created_at).getTime() < day; }).slice(0, 3).map(function(n) {
+        return '<div class="card" role="status" style="margin-bottom:10px;padding:10px 12px;border-left:4px solid #0B8A55">' +
+            '<p style="font-size:13px;font-weight:700;margin:0">📣 ' + esc(n.title || '') + '</p>' +
+            '<p style="font-size:12px;margin:3px 0 0;white-space:pre-wrap">' + esc(n.body || '') + '</p></div>';
+    }).join('');
+}
+
 function renderHome() {
     ensureHomeDashboardData();
     const firstName = (state.profile.name || "Guest").trim().split(" ")[0];
@@ -20561,6 +20548,7 @@ function renderHome() {
     const metrics = getHomeStudyMetrics();
     if (!state.coursesLoaded) loadCourses();
     return '<div class="home-reference-layout">' +
+        renderQuickNotices() +
         '<div class="home-hero home-reference-hero">' +
         '<p class="hi">' + greeting + ',</p><p class="name">' + esc(firstName) + ' 👋</p>' +
         '<div class="cd-row"><span class="cd-emoji">🎯</span><div><span class="n" id="jamb-cd-days">' + cd.days + ' days</span><br><span class="l">to JAMB ' + cd.year + ' · next day in <b id="jamb-cd-clock">' + cd.clock + '</b></span></div></div>' +
@@ -25474,7 +25462,7 @@ function renderNotifications() {
     }
 
     let tabHtml = '';
-    let filtered = state.notifsList.filter(function(n) { return n.target_user_id === state.authUser?.id; });
+    let filtered = state.notifsList;
 
     let items = "";
     if (filtered.length === 0) {
@@ -27435,71 +27423,82 @@ function renderAdminUserDetail() {
 // ============================================================
 //  ADMIN NOTIFICATIONS
 // ============================================================
-function renderAdminNotifications() {
-    let notifList = "";
-    if (!state.notifsLoaded) {
-        notifList = '<div class="loading-spinner"><div class="spinner"></div><p>Loading notifications...</p></div>';
-        loadNotifications();
-    } else if (state.notifsList.length === 0) {
-        notifList =
-            '<p style="font-size:11px;color:var(--faint);text-align:center;margin-top:10px;font-size:13px">No notifications sent yet.</p>';
-    } else {
-        state.notifsList.forEach(function(n) {
-            let fileHtml = '';
-            if (n.image_url) {
-                fileHtml = renderFileActions(n.image_url, 'notification-image', 'image/');
-            }
-            notifList += (
-                '<div class="lb-row" style="padding:6px 10px">' +
-                '<div class="left">' +
-                '<span style="font-weight:600;font-size:12px">' + esc(n.title) + '</span>' +
-                '<span style="font-size:10px;color:var(--muted)">' + esc(n.body.length > 50 ? n.body
-                    .slice(0, 50) + '...' : n.body) + '</span>' +
-                (n.image_url ? '<span style="font-size:9px;color:var(--faint)">📷 Image</span>' : '') +
-                (n.target_user_id ? '<span style="font-size:9px;color:var(--gold)">🔒 Targeted</span>' : '') +
-                '</div>' +
-                '<div style="display:flex;align-items:center;gap:4px">' +
-                '<span style="font-size:9px;color:var(--faint)">' + formatTimeAgo(n.created_at) +
-                '</span>' +
-                '<button class="mini-btn danger" data-action="admin-delete-notification" data-id="' +
-                n.id + '" style="font-size:9px">×</button>' +
-                '</div>' +
-                '</div>'
-            );
-        });
-    }
-
-    let imagePreview = "";
-    if (state.admin.notifImageData) {
-        imagePreview = '<img src="' + state.admin.notifImageData +
-            '" class="preview-img" alt="Notification image preview" style="max-height:80px" />';
-    }
-
-    return (
-        '<div class="card" style="margin-bottom:10px">' +
-        '<p style="font-size:13px;font-weight:600;margin:0 0 4px">📢 Message users</p>' +
-        '<p style="font-size:10px;color:var(--muted);margin:0 0 10px">Write it once and choose who gets it: everyone, activated users only, or non-activated users only. It goes out as an in-app notification and phone push.</p>' +
-        audienceSelectHtml('admin-notif-audience') +
+async function loadAdminSentMessages() {
+    const a = state.admin;
+    if (a.sentLoading) return;
+    a.sentLoading = true; a.sentError = null;
+    try {
+        let all = [], from = 0;
+        for (;;) {
+            const r = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + 999);
+            if (r.error) throw r.error;
+            all = all.concat(r.data || []);
+            if (!r.data || r.data.length < 1000) break;
+            from += 1000;
+        }
+        a.sentRows = all;
+    } catch (e) { a.sentRows = []; a.sentError = e.message || 'unknown error'; }
+    a.sentLoading = false;
+    render();
+}
+// One line per message, however many users received a copy of it.
+function adminSentGroups() {
+    const map = new Map();
+    (state.admin.sentRows || []).forEach(function(n) {
+        const k = JSON.stringify([n.kind || 'news', n.title, n.body, n.image_url || '']);
+        if (!map.has(k)) map.set(k, { first: n, ids: [] });
+        map.get(k).ids.push(n.id);
+    });
+    return Array.from(map.values());
+}
+async function adminDeleteMessages(ids, question) {
+    if (!ids.length || !confirm(question)) return;
+    let done = 0;
+    try {
+        for (let i = 0; i < ids.length; i += 100) {
+            const r = await supabase.from('notifications').delete().in('id', ids.slice(i, i + 100)).select('id');
+            if (r.error) throw r.error;
+            (r.data || []).forEach(function(x) { done++; dropNotifLocally(x.id); });
+        }
+        showToast(done === ids.length ? '✅ Deleted.' : 'Deleted ' + done + ' of ' + ids.length + '. Check the DELETE policy on "notifications".', done === ids.length ? 'success' : 'error');
+    } catch (e) { showNetworkAwareError('Error deleting: ' + e.message, e); }
+    loadAdminSentMessages();
+}
+function adminSendCard(kind, heading, help) {
+    const p = 'admin-' + kind;
+    return '<div class="card" style="margin-bottom:10px">' +
+        '<p style="font-size:13px;font-weight:600;margin:0 0 4px">' + heading + '</p>' +
+        '<p style="font-size:10px;color:var(--muted);margin:0 0 10px">' + help + '</p>' +
+        (kind === 'quick' ? audienceSelectHtml(p + '-audience') : '') +
         '<label class="field-label">Title</label>' +
-        '<input class="field" id="admin-notif-title" maxlength="80" placeholder="e.g. Friday Mock starts at 4pm" style="margin-bottom:10px;font-size:13px" />' +
+        '<input class="field" id="' + p + '-title" maxlength="80" style="margin-bottom:10px;font-size:13px" />' +
         '<label class="field-label">Message</label>' +
-        '<textarea class="field" id="admin-notif-body" rows="4" placeholder="Write your message here..." style="margin-bottom:10px;font-size:13px"></textarea>' +
-        '<button class="btn btn-green" data-action="admin-send-notification" style="padding:10px">Send notification</button>' +
-        '</div>' +
-        '<div class="card" style="margin-bottom:10px">' +
-        '<p style="font-size:13px;font-weight:600;margin:0 0 10px">📧 Send Broadcast Email</p>' +
-        '<p style="font-size:10px;color:var(--muted);margin:-2px 0 10px">Sends an actual email to every registered user\'s address on file. Separate from the in-app/push notification above.</p>' +
-        audienceSelectHtml('admin-email-audience') +
-        '<label class="field-label">Subject</label>' +
-        '<input class="field" id="admin-email-subject" placeholder="Email subject" style="margin-bottom:10px;font-size:13px" />' +
-        '<label class="field-label">Message</label>' +
-        '<textarea class="field" id="admin-email-body" rows="5" placeholder="Write your message here... (plain text or simple HTML)" style="margin-bottom:10px;font-size:13px"></textarea>' +
-        '<button class="btn btn-green" data-action="admin-send-email" style="padding:10px">Send Email</button>' +
-        '</div>' +
-
-        '<p class="section-label">Sent Notifications</p>' +
-        notifList
-    );
+        '<textarea class="field" id="' + p + '-body" rows="4" style="margin-bottom:10px;font-size:13px"></textarea>' +
+        '<label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;margin-bottom:12px"><input type="checkbox" id="' + p + '-email" style="width:16px;height:16px" /> Also send as email</label>' +
+        '<button class="btn btn-green" data-action="admin-send-notification" data-kind="' + kind + '" style="padding:10px">' + (kind === 'quick' ? 'Send quick notify' : 'Publish news') + '</button>' +
+        '</div>';
+}
+function renderAdminNotifications() {
+    if (!state.admin.sentRows) loadAdminSentMessages();
+    const groups = adminSentGroups();
+    let list = !state.admin.sentRows ? '<div class="loading-spinner"><div class="spinner"></div></div>'
+        : state.admin.sentError ? '<p style="font-size:12px;color:#dc2626">Could not load: ' + esc(state.admin.sentError) + '</p>'
+        : !groups.length ? '<p style="font-size:12px;color:var(--faint);text-align:center">No messages.</p>' : '';
+    groups.forEach(function(g, i) {
+        const n = g.first;
+        list += '<div class="lb-row" style="padding:6px 10px"><div class="left">' +
+            '<span style="font-weight:600;font-size:12px">' + esc(n.title || '') + '</span>' +
+            '<span style="font-size:10px;color:var(--muted)">' + esc(String(n.body || '').slice(0, 80)) + '</span>' +
+            '<span style="font-size:9px;color:var(--faint)">' + (n.kind === 'quick' ? 'Quick notify' : 'News') + ' · ' +
+            (n.target_user_id ? g.ids.length + ' cop' + (g.ids.length > 1 ? 'ies' : 'y') + ' to users' : 'Everyone') + ' · ' + formatTimeAgo(n.created_at) + '</span></div>' +
+            '<button class="mini-btn danger" data-action="admin-delete-notification" data-index="' + i + '">Delete</button></div>';
+    });
+    return adminSendCard('quick', '⚡ Quick notify', 'Phone push, and shows on the home screen for 24 hours. Not in the notification icon.') +
+        adminSendCard('news', '📰 News', 'Goes to everyone and stays in the notification icon until you delete it.') +
+        '<p class="section-label">All sent messages</p>' +
+        '<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn btn-sm btn-outline" data-action="admin-sent-refresh">Refresh</button>' +
+        (groups.length ? '<button class="btn btn-sm btn-outline" data-action="admin-delete-all-notifications" style="color:#dc2626">Delete everything</button>' : '') + '</div>' +
+        list;
 }
 
 // ============================================================
@@ -31263,76 +31262,45 @@ document.addEventListener('click', function(e) {
 
 
     if (action === 'admin-send-notification') {
-        const title = document.getElementById('admin-notif-title')?.value?.trim() || '';
-        const body = document.getElementById('admin-notif-body')?.value?.trim() || '';
-        const audience = document.getElementById('admin-notif-audience')?.value || 'all';
-        const imageData = state.admin.notifImageData || null;
-
-        if (!title || !body) {
-            showToast('Fill in both title and body.', 'error');
-            return;
-        }
+        const kind = el.getAttribute('data-kind') === 'quick' ? 'quick' : 'news';
+        const p = 'admin-' + kind;
+        const title = document.getElementById(p + '-title')?.value?.trim() || '';
+        const body = document.getElementById(p + '-body')?.value?.trim() || '';
+        const audience = document.getElementById(p + '-audience')?.value || 'all';
+        const alsoEmail = !!document.getElementById(p + '-email')?.checked;
+        if (!title || !body) { showToast('Fill in both title and message.', 'error'); return; }
 
         (async function() {
             let ids = null;
             try { ids = await resolveAudienceIds(audience); }
             catch (err) { showNetworkAwareError('Could not load the user list.', err); return; }
             if (ids && !ids.length) { showToast('No ' + audienceLabel(audience) + ' found.', 'error'); return; }
-            if (!window.confirm('Send this message to ' + (ids ? ids.length + ' ' + audienceLabel(audience) : 'ALL users') + ' now? This can\'t be undone.')) return;
+            if (!window.confirm('Send this to ' + (ids ? ids.length + ' ' + audienceLabel(audience) : 'ALL users') + (alsoEmail ? ', and by email' : '') + '?')) return;
 
             const nowIso = new Date().toISOString();
-            // everyone = one shared row; a group = one private row per user
-            const rows = ids
-                ? ids.map(function(id) { const r = { title: title, body: body, target_user_id: id, created_at: nowIso }; if (imageData) r.image_url = imageData; return r; })
-                : [(function() { const r = { title: title, body: body, target_user_id: null, created_at: nowIso }; if (imageData) r.image_url = imageData; return r; })()];
-
+            const rows = (ids || [null]).map(function(id) { return { title: title, body: body, kind: kind, target_user_id: id, created_at: nowIso }; });
             try {
                 for (let i = 0; i < rows.length; i += 200) {
                     const res = await supabase.from('notifications').insert(rows.slice(i, i + 200));
-                    if (res && res.error) { showNetworkAwareError('Could not send the notification.', res.error); return; }
+                    if (res.error) { showNetworkAwareError('Could not send: ' + res.error.message, res.error); return; }
                 }
-            } catch (err) {
-                console.error('Send notification error:', err);
-                showNetworkAwareError('Error sending notification: ' + (err.message || 'unknown'), err);
-                return;
-            }
+            } catch (err) { showNetworkAwareError('Error sending: ' + (err.message || 'unknown'), err); return; }
 
-            showToast('✅ Sent to ' + (ids ? ids.length + ' ' + audienceLabel(audience) : 'all users') + '!', 'success');
-            const t = document.getElementById('admin-notif-title'); if (t) t.value = '';
-            const bd = document.getElementById('admin-notif-body'); if (bd) bd.value = '';
-            state.admin.notifImage = null;
-            state.admin.notifImageData = null;
-            state.notifsLoaded = false;
-            state.notifsList = [];
-            state.notifs = [];
+            showToast('✅ Sent!', 'success');
+            ['-title', '-body'].forEach(function(x) { const f = document.getElementById(p + x); if (f) f.value = ''; });
+            if (alsoEmail) await sendBulkEmail(title, body, ids);
+            storage.remove('notifAt_' + notifCacheKey());
             loadNotifications();
-            render();
-            setTimeout(function() { render(); }, 1000);
-            // the phone push goes out automatically from the database when the notification is saved
+            loadAdminSentMessages();
+            // the phone push goes out automatically from the database when the row is saved
         })();
         return;
     }
 
-    if (action === 'admin-send-email') {
-        const subject = document.getElementById('admin-email-subject')?.value?.trim() || '';
-        const message = document.getElementById('admin-email-body')?.value?.trim() || '';
-
-        if (!subject || !message) {
-            showToast('Fill in both subject and message.', 'error');
-            return;
-        }
-        const emailAudience = document.getElementById('admin-email-audience')?.value || 'all';
-        (async function() {
-            let ids = null;
-            try { ids = await resolveAudienceIds(emailAudience); }
-            catch (err) { showNetworkAwareError('Could not load the user list.', err); return; }
-            if (ids && !ids.length) { showToast('No ' + audienceLabel(emailAudience) + ' found.', 'error'); return; }
-            if (!window.confirm('Send this email to ' + (ids ? ids.length + ' ' + audienceLabel(emailAudience) : 'every registered user') + '? This can\'t be undone.')) return;
-            showToast('Sending email…', '');
-            await sendBulkEmail(subject, message, ids);
-            const e1 = document.getElementById('admin-email-subject'); if (e1) e1.value = '';
-            const e2 = document.getElementById('admin-email-body'); if (e2) e2.value = '';
-        })();
+    if (action === 'admin-sent-refresh') { loadAdminSentMessages(); return; }
+    if (action === 'admin-delete-all-notifications') {
+        const all = (state.admin.sentRows || []).map(function(n) { return n.id; });
+        adminDeleteMessages(all, 'Delete ALL ' + all.length + ' messages for every user? This cannot be undone.');
         return;
     }
 
@@ -31416,7 +31384,7 @@ document.addEventListener('click', function(e) {
         }
 
         const rows = userIds.map(function(id) {
-            return { title: title, body: body, target_user_id: id, created_at: new Date().toISOString() };
+            return { title: title, body: body, kind: 'quick', target_user_id: id, created_at: new Date().toISOString() };
         });
 
         const alsoEmail = document.getElementById('notify-also-email')?.checked || false;
@@ -31427,6 +31395,7 @@ document.addEventListener('click', function(e) {
             state.showNotifyModal = false;
             state.notifyModalData = null;
             state.admin.selectedUserIds = [];
+            state.admin.sentRows = null;
             state.notifsLoaded = false;
             state.notifsList = [];
             state.notifs = [];
@@ -31446,28 +31415,8 @@ document.addEventListener('click', function(e) {
     }
 
     if (action === 'admin-delete-notification') {
-        const id = el.getAttribute('data-id');
-        if (!id) { showToast('Notification ID not found.', 'error'); return; }
-        if (!confirm('Delete this notification permanently?')) return;
-
-        supabase.from('notifications').delete().eq('id', id).select()
-            .then(function(result) {
-                if (result.error) {
-                    console.error('Delete notification error:', result.error);
-                    showNetworkAwareError('Error deleting notification: ' + result.error.message, result.error);
-                    return;
-                }
-                if (!result.data || result.data.length === 0) {
-                    showToast('Nothing was deleted — check the DELETE policy on "notifications" (RLS).', 'error');
-                    return;
-                }
-                showToast('✅ Notification deleted.', 'success');
-                dropNotifLocally(id);
-            })
-            .catch(function(err) {
-                console.error('Delete notification exception:', err);
-                showNetworkAwareError('Error deleting notification.', err);
-            });
+        const g = adminSentGroups()[Number(el.getAttribute('data-index'))];
+        if (g) adminDeleteMessages(g.ids, 'Delete this message for everyone who got it?');
         return;
     }
 
@@ -33175,7 +33124,9 @@ async function init() {
         const hostView = hostLandingView();
         if (hostView && (path === '/' || path === '')) { state.view = hostView; return; }
         const v = PATH_TO_NAV_VIEW[path] || (path === '/ai-tutor' ? 'ai-assistant' : null);
-        if (v) state.view = v;
+        // A saved or reopened /account address must not decide where the app starts.
+        if (v === 'profile' && !window.location.search) { try { history.replaceState({ myutmeView: 'home' }, '', '/'); } catch (e) {} }
+        else if (v) state.view = v;
         if (path === '/ai-tutor') { try { history.replaceState({ myutmeView: 'ai-assistant' }, '', '/enzo-ai'); } catch (e) {} }
     })();
 
