@@ -9840,7 +9840,7 @@ const COURSE_EXAM_TYPES = [
 const HOME_COURSE_PREVIEW_COUNT = 4;
 // The course catalog was removed completely (database table dropped). These stubs keep old call sites harmless.
 function loadCourses() { state.courses = []; state.coursesLoaded = true; state.coursesLoading = false; }
-async function loadMyEnrollments() { state.myEnrollments = []; state.myEnrollmentsLoaded = true; state.myEnrollmentsLoading = false; }
+
 
 const DEFAULT_COURSES = COURSE_EXAM_TYPES.reduce(function(list, examType) {
     SUBJECTS.filter(function(s) { return s.id !== "w2w"; }).forEach(function(s) {
@@ -10225,21 +10225,12 @@ function shareResultCardImage(opts) {
 
 // Stable, non-identifying label shown on the Leaderboard instead of a
 // candidate's real name/username, e.g. "JAMB-4F2A1C".
-function getCandidateCode(userId) {
-    if (!userId) return "Candidate";
-    const clean = String(userId).replace(/-/g, "").toUpperCase();
-    return "JAMB-" + clean.slice(-6);
-}
+
 
 // Partially-masked username for the Leaderboard, e.g. "habeeb" -> "hab***".
 // Keeps the first few characters visible (enough to recognize a friend)
 // without showing the full username to other candidates.
-function maskUsername(username) {
-    const name = String(username || '').trim();
-    if (!name) return "Candidate";
-    const visible = name.slice(0, Math.min(3, name.length));
-    return visible + "***";
-}
+
 
 function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return ({ '&': '&amp;', '<': '&lt;',
@@ -10792,26 +10783,9 @@ function tickTimerDisplay(seconds) {
     return true;
 }
 
-function formatTimeShort(seconds) {
-    if (seconds < 0) seconds = 0;
-    const hours = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    if (hours > 0) {
-        return hours + 'h ' + mins + 'm';
-    }
-    return mins + 'm';
-}
 
-function formatTimeForDisplay(seconds) {
-    if (seconds < 0) seconds = 0;
-    const hours = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    if (hours > 0) {
-        return hours + 'h ' + mins + 'm ' + secs + 's';
-    }
-    return mins + 'm ' + secs + 's';
-}
+
+
 
 function shuffleArray(arr) {
     const a = arr.slice();
@@ -11000,12 +10974,7 @@ function getBrowsableSubjectIds() {
     }
     return getMySubjectIds();
 }
-function hasCourseAccess(subjectId) {
-    if (isAdmin() || !hasSavedSubjects()) return true;
-    const ids = enrolledSubjectIds();
-    if (ids === null) return true;
-    return ids.has(subjectId);
-}
+
 function anyCourseAccess() {
     if (isAdmin()) return true;
     return enrolledSubjectIds().size > 0;
@@ -11027,11 +10996,7 @@ function isUserActive() {
 // Sends a non-activated user to the Activate page with a friendly, on-brand
 // reason banner instead of a jarring red "error" toast. See renderActivate()
 // / .activate-redirect-note.
-function redirectToActivate(reason) {
-    state.activateRedirectReason = reason || 'Activate your account to unlock this feature.';
-    state.view = 'activate';
-    render();
-}
+
 
 function unreadCount() {
     return state.notifsUnreadCount || 0;
@@ -12179,9 +12144,7 @@ function formatVersionBadge(raw) {
 // like "course-jamb-math" (used only as a fallback before the courses table
 // has loaded/been seeded). Placeholder IDs can't be inserted into uuid
 // columns, so any enrollment flow must check this before writing to the DB.
-function isValidUuid(id) {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '');
-}
+
 
 // Recognizes common "the network failed" error shapes (fetch rejections,
 // Supabase/PostgREST network errors, timeouts) so a poor/glitchy connection
@@ -12394,9 +12357,7 @@ function queuePendingSubmission(entry) {
 // is_submitted is true — showed 0 even though the candidate had finished.
 // Now a failed save is queued locally and retried automatically instead
 // of being silently lost.
-function pendingAttemptSyncKey() {
-    return 'pendingAttemptSync_' + (state.authUser ? state.authUser.id : 'guest');
-}
+
 
 
 
@@ -12946,14 +12907,7 @@ function applyNotifRows(data) {
     render();
 }
 function notifCacheKey() { return 'notifs_' + (state.authUser ? state.authUser.id : 'guest'); }
-function mergeNotifRow(n) {
-    const rows = loadOfflineCache(notifCacheKey()) || [];
-    if (!rows.some(function(x) { return String(x.id) === String(n.id); })) {
-        rows.unshift(n);
-        saveOfflineCache(notifCacheKey(), rows.slice(0, 60));
-    }
-    applyNotifRows(rows);
-}
+
 // Removes one notification everywhere on this device (cache, list, unread count, app badge) so a deleted
 // notification can never come back from the offline cache or keep inflating the bell number.
 function dropNotifLocally(id) {
@@ -13263,22 +13217,11 @@ function startBackupSync() {
 //  -- admin also needs read access; simplest is a second policy allowing
 //  -- select to the admin's own user id, or read via a service role.
 // ============================================================
-function getDeviceId() {
-    let id = storage.get('deviceId');
-    if (!id) {
-        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-            : ('dev-' + Date.now() + '-' + Math.random().toString(16).slice(2));
-        storage.set('deviceId', id);
-    }
-    return id;
-}
+
 // A short, stable tag derived from this device's own ID — automatically
 // makes "Windows PC · Chrome" on one laptop distinguishable from
 // "Windows PC · Chrome" on another, with zero input from the student.
-function deviceTag() {
-    const id = getDeviceId();
-    return id.replace(/-/g, '').slice(-4).toUpperCase();
-}
+
 // Fully automatic device name — no manual naming required. Tries the most
 // specific source available and falls back gracefully:
 //   1. navigator.userAgentData high-entropy hints (Chrome/Edge on Android
@@ -13286,44 +13229,11 @@ function deviceTag() {
 //   2. Parsed OS + browser from the user-agent string.
 //   3. Always ends with a short unique tag so same-model devices are still
 //      told apart in the admin Sessions list.
-async function detectDeviceName() {
-    const ua = navigator.userAgent || '';
-    let os = 'Unknown device';
-    if (/iPhone/.test(ua)) os = 'iPhone';
-    else if (/iPad/.test(ua)) os = 'iPad';
-    else if (/Android/.test(ua)) os = 'Android device';
-    else if (/Macintosh/.test(ua)) os = 'Mac';
-    else if (/Windows/.test(ua)) os = 'Windows PC';
-    else if (/Linux/.test(ua)) os = 'Linux device';
-    let browser = 'Browser';
-    if (/Edg\//.test(ua)) browser = 'Edge';
-    else if (/Chrome\//.test(ua) && !/OPR\//.test(ua)) browser = 'Chrome';
-    else if (/CriOS\//.test(ua)) browser = 'Chrome';
-    else if (/Firefox\//.test(ua)) browser = 'Firefox';
-    else if (/Safari\//.test(ua) && !/Chrome\//.test(ua)) browser = 'Safari';
 
-    // Try to get the real hardware model. Only Chromium browsers on Android
-    // support this, and the page has to explicitly ask for it (it's not in
-    // the default UA string, for privacy reasons) — so this is best-effort
-    // and quietly falls back to the OS/browser guess above if unavailable.
-    try {
-        if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
-            const hints = await Promise.race([
-                navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']),
-                new Promise(function(resolve) { setTimeout(function() { resolve(null); }, 1500); }),
-            ]);
-            if (hints && hints.model) {
-                return hints.model + ' · ' + browser + ' · ' + deviceTag();
-            }
-        }
-    } catch (e) { console.warn("Ignored error:", e); }
-
-    return os + ' · ' + browser + ' · ' + deviceTag();
-}
 let deviceSessionInterval = null;
 // Device-session tracking was removed completely (table dropped) to cut database traffic.
 async function registerDeviceSession() {}
-function startDeviceSessionHeartbeat() {}
+
 function stopDeviceSessionHeartbeat() {}
 async function endDeviceSession() {}
 async function loadDeviceSessions() { state.admin.deviceSessions = null; state.admin.deviceSessionsLoaded = true; }
@@ -14071,12 +13981,7 @@ function firstUnansweredOrFirst(qs, answers) {
 // ============================================================
 //  MOCK FUNCTIONS
 // ============================================================
-function generateJoinCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let s = '';
-    for (let i = 0; i < 6; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
-    return s;
-}
+
 
 const LIVE_EXAM_TYPES = [
     { key: 'jamb', label: 'JAMB', icon: '🎓', enabled: true },
@@ -14343,12 +14248,7 @@ function renderMockGate() {
         (inApp ? '<p style="font-size:11px;color:var(--muted);margin:14px 0 0;line-height:1.5">Tip: tap the ⋮ menu and choose <b>Open in Chrome</b> (or your browser) for the smoothest experience.</p>' : '') +
         '</div></div>';
 }
-function mockOpensIn_unused() {
-    var n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate(), MOCK_OPEN_HOUR, 0, 0, 0);
-    if (n.getTime() >= t.getTime()) return 0;
-    var ms = t.getTime() - n.getTime(), h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
-    return h + ' hr' + (h === 1 ? '' : 's') + ' ' + m + ' min';
-}
+
 function fridayKey(d) {
     const t = new Date((d || new Date()).getTime());
     return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
@@ -14361,16 +14261,12 @@ function fridaySaveRecord(rec) {
     try { storage.set(fridayStoreKey(), JSON.stringify(all)); } catch (e) {}
     try { backupMarkDirty(); } catch (e) {}
 }
-function isFridayToday() { return mockExams().some(function(x) { return mockExamStatus(x) === 'open'; }); }
+
 // The Mock is open for 24 hours (Friday 12:00 am to Saturday 12:00 am).
 // Scores, history and missed questions stay hidden until that window closes.
 function fridayWindowEnd(week) { var p = String(week).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], MOCK_RELEASE_HOUR, 0, 0, 0); }
 function fridayReleased(rec) { return !!rec && Date.now() >= fridayWindowEnd(rec.week).getTime(); }
-function fridayWaitText(rec) {
-    var ms = Math.max(0, fridayWindowEnd(rec.week).getTime() - Date.now());
-    var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
-    return h + ' hr' + (h === 1 ? '' : 's') + ' ' + m + ' min';
-}
+
 // Once the window has closed, save the held-back history + missed questions.
 function fridayFlushReleased() {
     try {
@@ -14690,38 +14586,9 @@ async function fridaySyncScores(force) {
         for (let i = 0; i < list.length; i++) await fridayUploadScore(list[i]);
     } finally { __fridaySyncing = false; }
 }
-function fridayClosedWeeks() {
-    const base = new Date(fridayKey() + 'T00:00:00'), out = [];
-    for (let i = 0; i < 14; i++) {
-        const d = new Date(base.getTime()); d.setDate(d.getDate() - i);
-        const k = fridayKey(d);
-        if (Date.now() >= fridayWindowEnd(k).getTime()) out.push(k);
-    }
-    return out;
-}
+
 state.fridayBoards = state.fridayBoards || {};
-async function loadFridayBoard(week, force) {
-    const b = state.fridayBoards[week] || (state.fridayBoards[week] = {});
-    if (b.loading) return;
-    const ck = 'fridayBoard_' + week;
-    if (!force) {
-        try {
-            const c = JSON.parse(storage.get(ck) || 'null');
-            if (c && c.rows && Date.now() - c.at < 10 * 60 * 1000) { b.rows = c.rows; b.at = c.at; b.error = false; return; }
-        } catch (e) {}
-    }
-    if (!isOnline()) { b.error = 'offline'; return; }
-    b.loading = true; b.error = false; render();
-    try {
-        const res = await supabase.from('friday_mock_scores')
-            .select('user_id,username,score,max_score,subject_scores')
-            .eq('week', week).order('score', { ascending: false }).limit(500);
-        if (res.error) throw res.error;
-        b.rows = res.data || []; b.at = Date.now();
-        try { storage.set(ck, JSON.stringify({ at: b.at, rows: b.rows })); } catch (e) {}
-    } catch (e) { console.warn('Board load error:', e); b.error = 'fail'; }
-    b.loading = false; render();
-}
+
 // Competition ranking: equal scores share a rank (1,2,2,4).
 function fridayRanked(rows, valFn) {
     const list = rows.map(function(r) { return { r: r, v: valFn(r) }; }).filter(function(x) { return typeof x.v === 'number'; });
@@ -16120,50 +15987,7 @@ function askAiButtonHtml(item, subjectName, userAnswerIdx, opts) {
         '<span class="aec-go">' + svg('chevleft', 16).replace('<svg ', '<svg style="transform:scaleX(-1)" ') + '</span></button>';
 }
 
-function askAiAboutQuestion(item, subjectName, userAnswerIdx) {
-    if (!state.authUser) { guestNeedsAccount(); return; }
-    if (!item) { showToast('Could not load this question for the AI.', 'error'); return; }
 
-    const letters = 'ABCDEFGH';
-    const options = item.options || [];
-    const optionsText = options.map(function(o, i) { return letters[i] + '. ' + o; }).join('\n');
-    const hasCorrect = item.correct_answer !== undefined && item.correct_answer !== null;
-    const correctLetter = hasCorrect ? letters[item.correct_answer] : null;
-    const hasUserAnswer = userAnswerIdx !== undefined && userAnswerIdx !== null && userAnswerIdx >= 0;
-    const userLetter = hasUserAnswer ? letters[userAnswerIdx] : null;
-
-    let prompt = 'Please explain this question in depth, step by step:\n\n';
-    if (subjectName) prompt += 'Subject: ' + subjectName + '\n';
-    prompt += 'Question: ' + (item.text || '') + '\n';
-    if (optionsText) prompt += optionsText + '\n';
-    if (correctLetter) prompt += 'Correct answer: ' + correctLetter + '\n';
-    if (userLetter) prompt += 'I answered: ' + userLetter + (userLetter === correctLetter ? ' (correct)' : ' (incorrect)') + '\n';
-    prompt += '\nWalk me through why the correct answer is right and why the other options are wrong.';
-
-    const questionContext = {
-        questionId: item.id,
-        subject: subjectName || item.subject_name || null,
-        text: item.text,
-        options: options.length ? options : null,
-        correctAnswer: correctLetter,
-        userAnswer: userLetter,
-        explanation: item.explanation || null,
-    };
-
-    // Remember exactly where this question lives so the "Back to question"
-    // button in the AI can return the student to it — the underlying
-    // exam/topic/cbt/revise state (index, questions, answers) is untouched
-    // by setView('ai-assistant'), so jumping back to state.aiReturnView is
-    // safe. 'revise' was missing here, so asking AI about a question while
-    // revising weak questions had no way back — fixed by including it.
-    const returnableViews = ['cbt-exam', 'exam-exam', 'topic-exam', 'lit-exam', 'mock-exam', 'revise', 'flashcards'];
-    const cameFromQuestion = returnableViews.indexOf(state.view) !== -1 ? state.view : null;
-
-    setView('ai-assistant'); // this clears state.aiReturnView, so set it after
-    state.aiReturnView = cameFromQuestion;
-    render();
-    sendAiMessage(prompt, questionContext);
-}
 
 // ============================================================
 //  INLINE "BETTER EXPLANATION" — shows right under the question,
@@ -17860,23 +17684,7 @@ const TOPIC_SESSION_SIZE = 50;
 // target; if more were uploaded, a random subset is used instead. The
 // person never sees how many were actually uploaded — only this fixed
 // count is ever used to build a session.
-function buildFixedLengthQuestionSet(sourceQuestions, targetCount) {
-    if (!sourceQuestions || sourceQuestions.length === 0) return [];
-    if (sourceQuestions.length >= targetCount) {
-        return shuffleArray(sourceQuestions.slice()).slice(0, targetCount);
-    }
-    const result = [];
-    let cycle = 0;
-    while (result.length < targetCount) {
-        cycle++;
-        const remaining = targetCount - result.length;
-        const batch = shuffleArray(sourceQuestions.slice()).slice(0, Math.min(remaining, sourceQuestions.length));
-        batch.forEach(function(q) {
-            result.push(cycle === 1 ? q : Object.assign({}, q, { id: q.id + '__dup' + cycle + '_' + result.length }));
-        });
-    }
-    return result;
-}
+
 
 // ============================================================
 //  TOPIC PROGRESS
@@ -18682,10 +18490,7 @@ function renderSubmitModal() {
     );
 }
 
-function renderAttemptModal() {
-    // REMOVED per Section 11
-    return '';
-}
+
 
 function renderGotoModal() {
     if (!state.showGotoModal || !state.gotoModalData) return '';
@@ -19436,7 +19241,6 @@ function renderNow() {
         html += renderActivationBanner();
     }
     if (state.showFaqImageUpload) {
-        html += __modalWrap('faqImg', true, renderFaqImageUploadModal());
     }
     
     const urlParams = new URLSearchParams(window.location.search);
@@ -19691,23 +19495,7 @@ const FAQ_QA = [
 function faqImgHtml(featureKey, altText) {
     return ''; // FAQ images removed completely
 }
-function __oldFaqImgHtml(featureKey, altText) {
-    const feature = FAQ_FEATURES.find(function(f) { return f.key === featureKey; });
-    const url = (state.settingsCache.faqImages || {})[featureKey] || (feature && feature.defaultImg) || '';
-    const adminBtn = isAdmin()
-        ? '<button class="faq-admin-upload-btn" data-action="open-faq-image-upload" data-key="' + esc(featureKey) + '">' +
-          svg('image', 13) + ' Replace with real screenshot</button>'
-        : '';
-    if (url) {
-        return '<div class="faq-feature-img"><img src="' + esc(url) + '" alt="' + esc(altText) + '" loading="lazy" />' + adminBtn + '</div>';
-    }
-    return (
-        '<div class="faq-feature-img">' +
-        '<div class="faq-feature-img-placeholder">' + svg('image', 30) + '<span>Screenshot coming soon</span></div>' +
-        adminBtn +
-        '</div>'
-    );
-}
+
 
 function renderFaqFeatureBlock(f) {
     return (
@@ -19817,34 +19605,6 @@ function renderFaqPage() {
 // ============================================================
 //  ADMIN: FAQ FEATURE IMAGE UPLOAD
 // ============================================================
-function renderFaqImageUploadModal() {
-    if (!state.showFaqImageUpload) return '';
-    const key = state.faqImageUploadKey;
-    const feature = FAQ_FEATURES.find(function(f) { return f.key === key; });
-    const existing = (state.settingsCache.faqImages || {})[key];
-    const fileData = state.faqImageUploadFile;
-    const previewUrl = fileData ? fileData.dataUrl : existing;
-
-    return (
-        '<div class="faq-img-upload-overlay" data-action="cancel-faq-image-upload">' +
-        '<div class="faq-img-upload-modal" data-action="prevent-close">' +
-        '<h3 style="font-family:var(--font-serif);margin:0 0 4px;font-size:16px;color:var(--ink)">' + svg('image', 16) + ' ' +
-        esc(feature ? feature.title : 'Feature image') + '</h3>' +
-        '<p class="sub" style="font-size:11px;margin:0 0 4px">Upload a screenshot or image for this feature.</p>' +
-        '<div class="faq-img-upload-preview">' +
-        (previewUrl ? '<img src="' + esc(previewUrl) + '" alt="Preview" />' : svg('image', 34)) +
-        '</div>' +
-        '<input type="file" id="faq-image-file-input" accept="image/*" style="display:none" />' +
-        '<button class="btn btn-outline" style="padding:10px;font-size:13px;margin-bottom:8px;width:100%" data-action="choose-faq-image">Choose Image</button>' +
-        '<div class="btn-group">' +
-        '<button class="btn btn-green" style="padding:10px;font-size:13px" data-action="save-faq-image-upload" ' + (fileData ? '' : 'disabled style="opacity:0.5;pointer-events:none"') + '>Save</button>' +
-        '<button class="btn btn-outline" style="padding:10px;font-size:13px" data-action="cancel-faq-image-upload">Cancel</button>' +
-        '</div>' +
-        (existing ? '<button class="btn btn-outline" style="padding:8px;font-size:12px;width:100%;margin-top:8px;color:#C0392B" data-action="remove-faq-image">Remove image</button>' : '') +
-        '</div>' +
-        '</div>'
-    );
-}
 
 
 // Plain page names shown in the natural (non-green) topbar on every page
@@ -20136,19 +19896,8 @@ if (v === "subject-modes") return renderSubjectModes();
 //  MY SUBJECTS (home for subject combo + practice modes)
 // ============================================================
 function renderMyCourses() { return renderMyCoursesCore(); }
-function renderBrowseSubjectsBanner() {
-    const saved = hasSavedSubjects();
-    return '<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1.5px solid var(--green)">' +
-        '<p style="font-size:13px;font-weight:800;margin:0 0 3px">' + (saved ? 'Your 4 subjects are saved' : 'Showing all subjects') + '</p>' +
-        '<p style="font-size:11px;color:var(--muted);margin:0 0 8px">' + (saved ? 'Only your saved subjects appear in practice modes.' : 'Choose and save your 4 subjects to focus on them.') + '</p>' +
-        '<button class="btn btn-green btn-sm" style="padding:8px 14px" data-action="open-browse-subjects">Browse all subjects</button></div>';
-}
-function renderBrowseSubjectsCard() {
-    return '<div class="card" style="margin:12px 0;padding:14px;display:flex;align-items:center;gap:10px;cursor:pointer" data-action="open-browse-subjects">' +
-        '<div style="flex:1;min-width:0"><p style="font-size:14px;font-weight:800;margin:0 0 2px">Browse all subjects</p>' +
-        '<p style="font-size:11px;color:var(--muted);margin:0">' + (hasSavedSubjects() ? 'Change your 4 saved subjects' : 'Pick your 4 subjects and save them') + '</p></div>' +
-        '<span style="font-size:18px;color:var(--green)">→</span></div>';
-}
+
+
 function renderBrowseSubjects() {
     const eng = SUBJECTS.find(function(x) { return x.id === 'eng'; });
     const picks = state.browsePick || [];
@@ -20380,31 +20129,9 @@ function phCurrentExam() {
     st.textContent = css;
     document.head.appendChild(st);
 })();
-function phChevron() {
-    return '<span class="px-go">' + svg('chevleft', 16).replace('viewBox="0 0 24 24"', 'viewBox="0 0 24 24" style="transform:rotate(180deg)"') + '</span>';
-}
-function phRowHtml(r, examKey) {
-    var attrs = r.soon
-        ? 'data-action="ph-soon" data-exam="' + examKey + '" data-mode="' + r.mode + '"'
-        : (r.mode === 'past'
-            ? 'data-action="ph-open-past" data-exam="' + examKey + '"'
-            : 'data-action="set-view" data-view="' + r.view + '"');
-    return '<button type="button" class="px-row" ' + attrs + '>' +
-        '<span class="px-ic" style="background:' + r.tint + '1F;color:' + r.tint + '">' + svg(r.icon, 20) + '</span>' +
-        '<span class="px-rt"><b>' + esc(r.label) + '</b><small>' + esc(r.sub) + '</small></span>' +
-        (r.soon ? '<span class="px-chip">Soon</span>' : phChevron()) +
-        '</button>';
-}
-function phIconRow(ex) {
-    if (ex !== 'jamb') return '';
-    var p = state.phPanel || '';
-    var items = [['daily', '\uD83C\uDFAF', 'Daily'], ['weak', '\uD83D\uDCC9', 'Weak spot'], ['recent', '\uD83D\uDD58', 'Recent']];
-    var row = '<div style="display:flex;gap:8px;margin:0 0 12px">' + items.map(function(it) {
-        var on = p === it[0];
-        return '<button type="button" data-action="ph-panel" data-panel="' + (on ? '' : it[0]) + '" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:1.5px solid ' + (on ? 'var(--green)' : 'var(--line)') + ';background:' + (on ? 'var(--green)' : 'var(--card-bg)') + ';color:' + (on ? '#fff' : 'var(--ink)') + ';font:inherit;font-size:11px;font-weight:700;cursor:pointer"><span style="font-size:20px;line-height:1">' + it[1] + '</span>' + it[2] + '</button>';
-    }).join('') + '</div>';
-    return row + (p ? nfHub(ex, p) : '');
-}
+
+
+
 
 (function(){
     if (document.getElementById('px2-style')) return;
@@ -20647,17 +20374,7 @@ function renderFreePlanLimitsCard(compact) {
     );
 }
 
-function renderHomeActivationCard() {
-    return '';   // removed from Home: activation is already shown on the Account screen
-    return (
-        '<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1.5px solid var(--gold)">' +
-        '<div style="display:flex;align-items:center;gap:10px">' +
-        '<div style="flex:1;min-width:0"><p style="font-size:13px;font-weight:800;margin:0 0 2px">Account not activated</p>' +
-        '<p style="font-size:11px;color:var(--muted);margin:0">' + TRIAL_QUESTION_CAP + ' free questions per subject · limited AI · Mock Arena locked</p></div>' +
-        '<button class="btn btn-gold btn-sm" data-action="set-view" data-view="activate" style="flex-shrink:0;padding:8px 14px">Activate</button>' +
-        '</div></div>'
-    );
-}
+
 
 function homeDateKey(value) {
     const d = value instanceof Date ? value : new Date(value);
@@ -22402,35 +22119,9 @@ function renderVideoStrip(subjectId) {
         list.map(function(v) { return vlRowHtml(v, false); }).join('') + '</div>';
 }
 // Home screen section.
-function renderHomeVideos() {
-    return ''; // video lessons removed
-    var list = allVideoLessons();
-    if (!list.length) return '';
-    list.forEach(function(v) { warmVideoLesson(v.url); });
-    return '<div class="section-hdr"><div><h2>Video lessons</h2><p>' + (VIDEO_LESSONS_LOCKED ? 'Coming soon' : 'Watch a topic explained step by step') + '</p></div>' +
-        '<button class="see-all" data-action="set-view" data-view="videos">See all</button></div>' +
-        '<div class="vh-row">' + list.slice(0, 6).map(function(v) {
-            return '<button type="button" class="vh-card' + (VIDEO_LESSONS_LOCKED ? ' vl-locked' : '') + '" data-action="open-video-lesson" data-video="' + esc(v.url) + '" data-title="' + esc(v.topic) + '">' +
-                '<span class="vh-play">' + (VIDEO_LESSONS_LOCKED ? svg('lock', 18) : '&#9654;') + '</span>' +
-                '<span class="vh-txt"><small>' + esc(subjectNameOf(v.subject)) + '</small><b>' + esc(v.topic) + '</b><i>' + (VIDEO_LESSONS_LOCKED ? 'Coming soon' : 'Watch lesson') + '</i></span></button>';
-        }).join('') + '</div>';
-}
+
 // Full Video Lessons page (Practice Hub card + home "See all").
-function renderVideoLessonsPage() {
-    var list = allVideoLessons(), bySubj = {}, order = [];
-    list.forEach(function(v) { if (!bySubj[v.subject]) { bySubj[v.subject] = []; order.push(v.subject); } bySubj[v.subject].push(v); warmVideoLesson(v.url); });
-    var body = order.map(function(id) {
-        return '<div class="vl-group"><h3 class="vl-group-h">' + esc(subjectNameOf(id)) + '</h3>' +
-            bySubj[id].map(function(v) { return vlRowHtml(v, false); }).join('') +
-            '<button type="button" class="vl-more" data-action="select-topic-subject" data-subject="' + esc(id) + '">Notes and practice for all ' + esc(subjectNameOf(id)) + ' topics &rsaquo;</button></div>';
-    }).join('');
-    if (!body) body = '<div class="tp-empty">No video lessons yet. New ones are added often.</div>';
-    return '<div class="tp-page"><div class="picker-scroll tp-scroll">' +
-        '<button class="back-link" data-action="set-view" data-view="home">' + svg('chevleft', 14) + ' Home</button>' +
-        '<h2 class="tp-h1">Video lessons</h2>' +
-        '<p class="tp-sub">' + (VIDEO_LESSONS_LOCKED ? 'Video lessons are coming soon. Check back here.' : 'Short whiteboard lessons with a voice that walks you through each topic. Works offline once opened.') + '</p>' +
-        body + '</div></div>';
-}
+
 
 function renderTopicsListPage() {
     if (state.topicNotesId) return renderTopicNotes();
@@ -22961,43 +22652,7 @@ function renderReviseWeak() {
     return renderReviseModeSubjects();
 }
 
-function renderReviseModes() {
-    const filtered = getFilteredWeakQuestions();
-    const counts = {};
-    filtered.forEach(function(wq) {
-        const m = wq.mode || 'unknown';
-        counts[m] = (counts[m] || 0) + 1;
-    });
-    const modeKeys = Object.keys(counts);
 
-    let cards = "";
-    if (modeKeys.length === 0) {
-        cards = '<div class="card"><p style="text-align:center;color:var(--muted);padding:16px 0;font-size:13px">Nothing due for review right now — nice work! Check "All" to revisit everything anyway.</p></div>';
-    }
-    modeKeys.forEach(function(m) {
-        const meta = REVISE_MODE_META[m] || REVISE_MODE_META.unknown;
-        cards += (
-            '<div class="admin-mode-card" data-action="revise-select-mode" data-mode="' + m + '">' +
-            '<div class="mode-info">' +
-            '<span class="mode-name" style="display:flex;align-items:center;gap:4px;font-size:12px">' +
-            svg(meta.icon, 14).replace('stroke="currentColor"', 'stroke="' + meta.color + '"') +
-            esc(meta.label) + '</span>' +
-            '<span class="mode-count" style="font-size:10px">' + counts[m] + ' missed question' + (counts[m] === 1 ? '' : 's') + '</span>' +
-            '</div>' +
-            '<div class="mode-actions"><span class="count-badge">' + counts[m] + '</span></div>' +
-            '</div>'
-        );
-    });
-
-    return (
-        '<button class="back-link" data-action="set-view" data-view="home">' + svg("chevleft", 14) + ' Home</button>' +
-        '<div class="feature-icon" style="background:#0B8A55">' + svg("rotate", 30) + '</div>' +
-        '<h2 class="title">Missed Questions</h2>' +
-        '<p class="sub">Choose a mode to see what you\'ve missed</p>' +
-        renderReviseFilterTabs() +
-        cards
-    );
-}
 
 function renderReviseModeSubjects() {
     const filtered = getFilteredWeakQuestions();
@@ -25039,14 +24694,7 @@ async function pfmCreate() {
 }
 function pfmFind(id) { return (state.pfm.list || []).find(function(r) { return String(r.id) === String(id); }); }
 
-function renderPfmCard() {
-    if (!state.authUser || isAdmin() || isPaidUser()) return '';
-    return '<div class="card" style="margin:12px 0;text-align:center;padding:14px;border:1.5px dashed #7C3AED66">' +
-        '<p style="font-size:22px;margin:0 0 2px">🎁</p>' +
-        '<p style="font-size:13px;font-weight:700;margin:0 0 2px">Can\'t pay right now?</p>' +
-        '<p style="font-size:11.5px;color:var(--muted);margin:0 0 10px;line-height:1.45">Let a parent, sibling or friend pay for you. You just share a link.</p>' +
-        '<button class="btn btn-outline" style="padding:10px" data-action="pfm-open">Pay For Me</button></div>';
-}
+
 
 function pfmStatusLine(r) {
     if (r.status === 'activated') return '<span style="color:var(--green);font-weight:700">✅ Activated' + (r.payer_name ? ' by ' + esc(r.payer_name) : '') + '</span>';
@@ -26120,10 +25768,18 @@ const HELP_FAQS = [
     { cat: 'Using the app', q: 'The app is slow or not loading questions', a: 'Check your network, then close and reopen the app. If it persists, tell us your phone model and what you were doing on WhatsApp support.' },
 ];
 
+document.addEventListener('click', function(e) {
+    const b = e.target.closest && e.target.closest('[data-help-cat]');
+    if (b) { state.helpCat = b.dataset.helpCat; render(); }
+});
 function renderHelpCenter() { return renderHelpCenterCore(); }
 function renderHelpCenterCore() {
     const q = (state.helpSearch || '').toLowerCase().trim();
-    const cats = ['Activation', 'Payments', 'Using the app'];
+    const allCats = ['Activation', 'Payments', 'Using the app'];
+    const cats = (!q && state.helpCat) ? [state.helpCat] : allCats;
+    const chips = q ? '' : '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + [''].concat(allCats).map(function(c) {
+        return '<button class="btn btn-sm ' + ((state.helpCat || '') === c ? 'btn-green' : 'btn-outline') + '" style="width:auto;padding:10px 14px" data-help-cat="' + c + '">' + (c || 'All') + '</button>';
+    }).join('') + '</div>';
     let body = '';
     let shown = 0;
     cats.forEach(function(cat) {
@@ -26150,6 +25806,7 @@ function renderHelpCenterCore() {
         '<h2 class="title" style="font-size:14px">Help Center</h2>' +
         '<p class="sub" style="font-size:11px">Find quick answers below. Still stuck? Message our support team.</p>' +
         '<input id="help-search-input" class="act-input" style="width:100%;box-sizing:border-box;margin-top:10px" placeholder="Search questions…" value="' + esc(state.helpSearch || '') + '" />' +
+        chips +
         body +
 
         '<div class="help-contact">' +
@@ -26311,34 +25968,11 @@ function adashCard(title, body) {
     return '<div style="background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:14px;padding:10px 12px;margin-bottom:8px">' +
         '<p style="font-size:12px;font-weight:800;margin:0 0 6px;color:#111827">' + title + '</p>' + body + '</div>';
 }
-function adashKpis(items, cols, big) {
-    cols = cols || 3;
-    return '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:6px;margin-bottom:8px">' + items.map(function(it) {
-        return '<div style="background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:12px;padding:7px 8px;min-width:0"><p style="font-size:' + (big || 15) + 'px;font-weight:800;margin:0;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
-            esc(String(it[1])) + '</p><p style="font-size:9px;color:#6b7280;margin:2px 0 0;line-height:1.2">' + esc(it[0]) + '</p></div>';
-    }).join('') + '</div>';
-}
+
 // Normal vertical bar chart: short, wide, one column per day.
-function adashColumns(rows, color) {
-    const max = Math.max.apply(null, rows.map(function(r) { return r[1]; }).concat([1]));
-    const H = 96;
-    return '<div style="display:flex;align-items:flex-end;gap:6px;height:' + (H + 30) + 'px">' + rows.map(function(r) {
-        const h = r[1] > 0 ? Math.max(4, Math.round(r[1] / max * H)) : 2;
-        return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">' +
-            '<span style="font-size:9px;font-weight:700;color:#111827;margin-bottom:2px;white-space:nowrap">' + esc(r[2] !== undefined ? r[2] : String(r[1])) + '</span>' +
-            '<div style="width:100%;max-width:34px;height:' + h + 'px;background:' + (r[1] > 0 ? (color || '#16a34a') : '#e5e7eb') + ';border-radius:6px 6px 2px 2px"></div>' +
-            '<span style="font-size:9px;color:#6b7280;margin-top:3px">' + esc(r[0]) + '</span></div>';
-    }).join('') + '</div>';
-}
+
 function adashCompactNaira(n) { n = Math.round(n || 0); return n >= 1000000 ? '₦' + (n / 1000000).toFixed(1) + 'M' : n >= 1000 ? '₦' + (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : '₦' + n; }
-function adashBars(rows) {
-    const max = Math.max.apply(null, rows.map(function(r) { return r[1]; }).concat([1]));
-    return rows.map(function(r) {
-        return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:0 0 44px;font-size:10px;color:#6b7280">' + esc(r[0]) + '</span>' +
-            '<div style="flex:1;height:8px;background:#f3f4f6;border-radius:99px;overflow:hidden"><div style="height:100%;width:' + (r[1] / max * 100) + '%;background:#16a34a;border-radius:99px"></div></div>' +
-            '<span style="flex:0 0 60px;text-align:right;font-size:10px;font-weight:700;color:#111827">' + esc(r[2] !== undefined ? r[2] : String(r[1])) + '</span></div>';
-    }).join('');
-}
+
 function adashNaira(n) { return '₦' + Math.round(n || 0).toLocaleString(); }
 
 function adashWhen(ms) {
@@ -26583,10 +26217,7 @@ function renderAdminAnalytics() {
     return html;
 }
 
-function shortDay(dateStr) {
-    const d = new Date(dateStr + 'T00:00:00');
-    return d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3) + ' ' + d.getDate();
-}
+
 
 
 
@@ -26598,16 +26229,7 @@ function shortDay(dateStr) {
 
 let _chartUid = 0;
 
-function trendOf(dataArr) {
-    if (!dataArr || dataArr.length < 4) return null;
-    const mid = Math.floor(dataArr.length / 2);
-    const first = dataArr.slice(0, mid).reduce(function(a, b) { return a + b.value; }, 0);
-    const second = dataArr.slice(mid).reduce(function(a, b) { return a + b.value; }, 0);
-    if (first === 0 && second === 0) return null;
-    if (first === 0) return { pct: 100, up: true };
-    const pct = Math.round(((second - first) / first) * 100);
-    return { pct: Math.abs(pct), up: pct >= 0 };
-}
+
 
 
 
@@ -26820,109 +26442,7 @@ function renderAdminOverview() {
 // ============================================================
 
 
-function renderAdminSessions() {
-    if (!state.admin.deviceSessionsLoaded) {
-        loadDeviceSessions();
-        return '<div class="loading-spinner"><div class="spinner"></div><p>Loading sessions...</p></div>';
-    }
 
-    // Recent login/logout events, pulled from the same activity_logs used by
-    // the Logs tab, filtered down to just auth events.
-    const authLogs = (state.admin.logs || []).filter(function(l) {
-        return l.action === 'login' || l.action === 'logout';
-    }).slice(0, 100);
-
-    let loginLogHtml = '';
-    if (!state.admin.logsLoaded) {
-        
-        loginLogHtml = '<p style="font-size:12px;color:var(--faint)">Loading login/logout history…</p>';
-    } else if (authLogs.length === 0) {
-        loginLogHtml = '<p style="font-size:12px;color:var(--faint)">No login/logout events recorded yet.</p>';
-    } else {
-        let rows = '';
-        authLogs.forEach(function(log) {
-            const isLogin = log.action === 'login';
-            rows += (
-                '<div class="log-entry">' +
-                '<span class="log-time">' + formatTimeAgo(log.created_at) + '</span>' +
-                '<span class="log-user">' + esc(log.username || 'Unknown') + '</span>' +
-                '<span class="log-action" style="color:' + (isLogin ? 'var(--green)' : 'var(--danger)') + '">' +
-                (isLogin ? '🟢 Logged in' : '🔴 Logged out') + '</span>' +
-                '</div>'
-            );
-        });
-        loginLogHtml = '<div style="max-height:280px;overflow-y:auto">' + rows + '</div>';
-    }
-
-    // Device sessions — table may not exist yet.
-    const sessions = state.admin.deviceSessions;
-    let deviceSectionHtml = '';
-    if (sessions === null) {
-        deviceSectionHtml = (
-            '<div class="card" style="border-left:3px solid var(--gold)">' +
-            '<p style="font-size:12px;font-weight:700;margin-bottom:4px">⚙️ Multi-device detection isn\'t set up yet</p>' +
-            '<p style="font-size:11px;color:var(--muted);margin-bottom:6px">Run this once in your Supabase SQL editor to enable it:</p>' +
-            '<pre style="font-size:10px;background:var(--bg);padding:8px;border-radius:8px;overflow-x:auto;white-space:pre-wrap">create table device_sessions (\n  id uuid primary key default gen_random_uuid(),\n  user_id uuid not null references auth.users(id) on delete cascade,\n  device_id text not null,\n  device_name text,\n  is_active boolean default true,\n  last_active timestamptz default now(),\n  created_at timestamptz default now(),\n  unique (user_id, device_id)\n);\nalter table device_sessions enable row level security;\ncreate policy "users manage own device sessions" on device_sessions\n  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);</pre>' +
-            '<p style="font-size:10px;color:var(--faint);margin-top:6px">After running it, admins also need a read policy (e.g. allow select where auth.uid() is the admin\'s id) so this tab can see everyone\'s sessions.</p>' +
-            '</div>'
-        );
-    } else {
-        // Group by user
-        const byUser = {};
-        sessions.forEach(function(s) {
-            if (!byUser[s.user_id]) byUser[s.user_id] = [];
-            byUser[s.user_id].push(s);
-        });
-        const now = Date.now();
-        const ACTIVE_WINDOW_MS = 10 * 60 * 1000; // last 10 minutes counts as "currently online"
-        let userRows = '';
-        let onlineCount = 0;
-        let conflictCount = 0;
-        Object.keys(byUser).forEach(function(uid) {
-            const devices = byUser[uid].filter(function(s) {
-                return s.is_active && (now - new Date(s.last_active).getTime()) < ACTIVE_WINDOW_MS;
-            });
-            if (devices.length === 0) return;
-            onlineCount++;
-            const user = (state.allUsers || []).find(function(u) { return u.id === uid; });
-            const uname = user ? (user.username || user.full_name || user.email) : (byUser[uid][0].username || uid);
-            const isConflict = devices.length > 1;
-            if (isConflict) conflictCount++;
-            userRows += (
-                '<div class="card" style="padding:10px 12px;margin-bottom:8px' + (isConflict ? ';border-left:3px solid var(--danger)' : '') + '">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
-                '<span style="font-size:13px;font-weight:700">' + esc(uname) + '</span>' +
-                (isConflict
-                    ? '<span style="font-size:10px;font-weight:800;color:var(--danger)">⚠️ ' + devices.length + ' DEVICES AT ONCE</span>'
-                    : '<span style="font-size:10px;color:var(--green);font-weight:700">🟢 Online</span>') +
-                '</div>' +
-                devices.map(function(d) {
-                    return '<p style="font-size:11px;color:var(--muted);margin:2px 0">📱 ' + esc(d.device_name || 'Unknown device') +
-                        ' — active ' + formatTimeAgo(d.last_active) + '</p>';
-                }).join('') +
-                '</div>'
-            );
-        });
-        deviceSectionHtml = (
-            '<div style="display:flex;gap:8px;margin-bottom:10px">' +
-            '<div class="card" style="flex:1;text-align:center;padding:10px"><p style="font-size:18px;font-weight:800;margin:0">' + onlineCount + '</p><p style="font-size:10px;color:var(--faint);margin:0">Online now</p></div>' +
-            '<div class="card" style="flex:1;text-align:center;padding:10px"><p style="font-size:18px;font-weight:800;margin:0;color:' + (conflictCount > 0 ? 'var(--danger)' : 'var(--ink)') + '">' + conflictCount + '</p><p style="font-size:10px;color:var(--faint);margin:0">Multi-device</p></div>' +
-            '</div>' +
-            (userRows || '<p style="font-size:12px;color:var(--faint)">No one is currently online.</p>')
-        );
-    }
-
-    return (
-        '<div class="admin-view-mode-header">' +
-        '<span class="mode-title">🖥️ Sessions</span>' +
-        '<button class="btn btn-outline btn-sm btn-refresh" data-action="admin-refresh-sessions">' + svg('refresh', 15) + ' Refresh</button>' +
-        '</div>' +
-        '<p style="font-size:11px;color:var(--muted);margin-bottom:10px">Who\'s logged in right now, and whether any account is active on more than one device at the same time.</p>' +
-        deviceSectionHtml +
-        '<div class="section-hdr" style="margin-top:16px"><h2 style="font-size:14px">Login / Logout History</h2></div>' +
-        loginLogHtml
-    );
-}
 
 
 
@@ -27614,20 +27134,7 @@ function renderAdminTopicManagement() {
 //  ADMIN SETTINGS
 // ============================================================
 
-function renderQuestionCountPicker(id, current, min) {
-    min = min || 25;
-    const val = current || min;
-    let chips = '';
-    for (let n = min; n <= 40; n++) {
-        chips += '<button type="button" class="qcount-chip' + (val === n ? ' selected' : '') + '" data-action="pick-question-count" data-target="' + id + '" data-value="' + n + '">' + n + '</button>';
-    }
-    return (
-        '<div class="qcount-picker">' +
-        '<div class="qcount-chip-row">' + chips + '</div>' +
-        '<input type="hidden" id="' + id + '" value="' + val + '" />' +
-        '</div>'
-    );
-}
+
 
 // Tap-to-select question-count strip (25/30/35/40) for user-facing modes
 // (CBT, Exam, Novel). Unlike the admin picker above, this updates state
@@ -28000,40 +27507,12 @@ function renderAdminNotifications() {
 // ============================================================
 // Renders a date input plus three <select> boxes instead of relying on the
 // browser's native <input type="time"> clock-face widget.
-function renderTimeOfDayPicker(dateId, dateVal, hourActionId, hourVal, minuteActionId, minuteVal, ampmActionId, ampmVal) {
-    let hourOptions = '<option value="">HH</option>';
-    for (let h = 1; h <= 12; h++) {
-        const hs = String(h);
-        hourOptions += '<option value="' + hs + '"' + (hourVal === hs ? ' selected' : '') + '>' + hs + '</option>';
-    }
-    let minuteOptions = '<option value="">MM</option>';
-    for (let m = 0; m < 60; m++) {
-        const ms = String(m).padStart(2, '0');
-        minuteOptions += '<option value="' + ms + '"' + (minuteVal === ms ? ' selected' : '') + '>' + ms + '</option>';
-    }
-    const ampmOptions = '<option value="">--</option>' + ['AM', 'PM'].map(function(p) {
-        return '<option value="' + p + '"' + (ampmVal === p ? ' selected' : '') + '>' + p + '</option>';
-    }).join('');
 
-    return (
-        '<div style="display:flex;gap:6px;margin-bottom:10px">' +
-        '<input class="field" id="' + dateId + '" type="date" value="' + esc(dateVal || '') + '" style="flex:1.4;font-size:13px" />' +
-        '<select class="field" data-action="' + hourActionId + '" style="flex:1;font-size:13px">' + hourOptions + '</select>' +
-        '<select class="field" data-action="' + minuteActionId + '" style="flex:1;font-size:13px">' + minuteOptions + '</select>' +
-        '<select class="field" data-action="' + ampmActionId + '" style="flex:0.9;font-size:13px">' + ampmOptions + '</select>' +
-        '</div>'
-    );
-}
 
 // Combine a date-only value ("YYYY-MM-DD") with hour(1-12)/minute(00-59)/ampm
 // into the "YYYY-MM-DDTHH:MM" 24-hour string the rest of the mock-exam code
 // already expects (same shape a native datetime-local input used to give).
-function combineDateAndTimeOfDay(dateVal, hour12, minute, ampm) {
-    if (!dateVal || !hour12 || !minute || !ampm) return '';
-    let h = parseInt(hour12, 10) % 12;
-    if (ampm === 'PM') h += 12;
-    return dateVal + 'T' + String(h).padStart(2, '0') + ':' + minute;
-}
+
 
 // ============================================================
 //  ADMIN MOCK
@@ -28041,13 +27520,7 @@ function combineDateAndTimeOfDay(dateVal, hour12, minute, ampm) {
 // Same ongoing/upcoming/completed classification used on the user-facing
 // Mock Arena page — reused here so the Admin Panel can split its exam
 // lists into the same buckets instead of one long unbroken scroll.
-function adminExamStatus(e) {
-    const now = new Date();
-    const sch = new Date(e.scheduled_date), end = new Date(e.end_date);
-    if (now > end) return 'completed';
-    if (now >= sch && now <= end) return 'ongoing';
-    return 'upcoming';
-}
+
 
 
 
@@ -32789,25 +32262,6 @@ if (action === 'browse-filter') {
     // ============================================================
     //  NEW: ADMIN — FAQ FEATURE IMAGE UPLOAD
     // ============================================================
-    if (action === 'open-faq-image-upload') {
-        state.showFaqImageUpload = true;
-        state.faqImageUploadKey = el.getAttribute('data-key');
-        state.faqImageUploadFile = null;
-        render();
-        return;
-    }
-    if (action === 'cancel-faq-image-upload') {
-        state.showFaqImageUpload = false;
-        state.faqImageUploadKey = null;
-        state.faqImageUploadFile = null;
-        render();
-        return;
-    }
-    if (action === 'choose-faq-image') {
-        const input = document.getElementById('faq-image-file-input');
-        if (input) input.click();
-        return;
-    }
 
     // ============================================================
     //  PAYMENT IN PROGRESS (Paystack)
@@ -33444,10 +32898,7 @@ function plainModeHead(backAttrs, backLabel, title) {
     return '<div style="flex-shrink:0"><button class="back-link" ' + backAttrs + '>' + svg('chevleft', 14) + ' ' + backLabel + '</button>' +
         '<h2 class="title" style="margin:0 0 10px">' + title + '</h2></div>';
 }
-function mwModeHeader(back, color, icon, title, sub) {
-    return '<div class="mw-mh"><button class="mw-mh-b" data-action="set-view" data-view="' + back + '" aria-label="Back">' + svg('chevleft', 20) + '</button>' +
-        '<div class="mw-mh-t"><h2>' + title + '</h2><p>' + sub + '</p></div><span class="mw-mh-i" style="background:' + color + '1F;color:' + color + '">' + svg(icon, 22) + '</span></div>';
-}
+
 // ---------- Department: ask once, save to profile, count in admin ----------
 var MW_DEPTS = ['Science', 'Art', 'Commercial'];
 async function mwDeptCheck() {
@@ -33511,16 +32962,7 @@ function renderAdminDeptCard() {
 
 var AI_CHAT_HINT = '\n\n[Study assistant guidance: Give accurate, clear and useful answers for a student preparing for JAMB/UTME. Use simple natural English, short headings when helpful, numbered steps for processes, and a relevant example when it improves understanding. Answer the exact question first. Do not invent facts, sources, exam dates, scores or guarantees. If the request is unclear, ask one short clarification. For calculations, show the key working and final answer. Keep ordinary replies concise; expand when the student asks for detail.]';
 var AI_STYLE_HINT = AI_CHAT_HINT + '\n[For explanations, organise the answer like good study notes: concept, step-by-step explanation, worked example, common mistake and short takeaway where relevant.]';
-function renderHomeFeatures() {
-    var f = [
-        ['analytics', 'chart', 'My insights', 'Spot your weak topics early', '#35618C'],
-        ['history', 'clock', 'My results', 'Review every exam you took', '#A65640'],
 
-    ];
-    return '<div class="section-hdr"><div><h2>Study tools</h2><p>Everything that helps you score higher</p></div></div><div class="mw-hf">' +
-        '<button class="mw-hf-cta" data-action="set-view" data-view="mysubjects"><span class="mw-hf-ic" style="background:#0B8A55;color:#fff">' + svg('target', 24) + '</span><span class="mw-hf-t"><b>Start practising</b><i>CBT, past questions, topics, flashcards and more</i></span><span class="mw-hf-go">\u2192</span></button>' +
-        f.map(function (x) { return '<button class="mw-hf-c" data-action="set-view" data-view="' + x[0] + '"><span class="mw-hf-ic" style="background:' + x[4] + '22;color:' + x[4] + '">' + svg(x[1], 22) + '</span><b>' + x[2] + '</b><i>' + x[3] + '</i></button>'; }).join('') + '</div>';
-}
 function renderAdminActivated() {
     var users = state.allUsers, keys = state.adminKeys || [];
     if (!users) return '<div class="card"><p style="text-align:center;padding:16px 0;font-size:13px;color:var(--faint)">Loading activated users\u2026</p></div>';
@@ -33578,29 +33020,7 @@ function mwVerify() {
 }
 mwVerify();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) mwVerify(); });
-function mwSheet() {}      // install progress sheet removed
-function mwSheetOff() { var d = document.getElementById('mw-inst'); if (d) d.remove(); }
-window.mwInstallFlow = async function () {
-    if (isStandaloneApp()) { showToast('MyUTME is already installed.', 'success'); return; }
-    if (mwBusy) return;
-    if (!mwPrompt) { window.mwInstallHelp(false); return; }
-    var p = mwPrompt; mwPrompt = null; mwBusy = true;
-    try {
-        p.prompt();
-        var c = await p.userChoice;
-        mwBusy = false;
-        if (c && c.outcome === 'accepted') {
-            showToast('MyUTME is being installed. Look for it on your home screen.', 'success');
-            try { await mwVerify(); } catch (e) {}
-        } else {
-            showToast('Installation was not completed. You can try again from your browser menu.', '');
-        }
-    } catch (err) {
-        mwBusy = false;
-        showToast('The browser could not open the install prompt. Use the browser menu to install MyUTME.', 'error');
-    }
-    render();
-};
+
 
 
 // ---------- Install help sheet (iPhone, in-app browsers, browsers with no install dialog) ----------
@@ -36015,7 +35435,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   var RS = { r: null };
   function restricted() { var r = RS.r; return !!(r && (!r.until || new Date(r.until).getTime() > Date.now())) && !siteAdmin(); }
   function canPost() { if (restricted()) return false; if (!view || view.type !== 'c') return true; var c = comm(view.id); return !c || !c.locked || siteAdmin(); }
-  function relation(uid) { return (S.fr || []).filter(function (f) { return (f.requester === me() && f.addressee === uid) || (f.addressee === me() && f.requester === uid); })[0] || null; }
+
 
   /* reply quote is packed into the body with an invisible marker (same format as before, old messages still work) */
   var Q = '\u2063';
@@ -36649,7 +36069,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
    Route: /subject-combination (also /courses). Chat advisor lives only while this page is open. */
 (function () {
   'use strict';
-  var WA = '2347072853151', WA_SHOW = '0707 285 3151';
+  var WA = '2347072853151';
   var SUBJ = { Eng: 'Use of English', Math: 'Mathematics', Phy: 'Physics', Chem: 'Chemistry', Bio: 'Biology', Agr: 'Agricultural Science', Eco: 'Economics', Gov: 'Government', Lit: 'Literature in English', CRK: 'Christian Religious Studies', IRK: 'Islamic Studies', His: 'History', Geo: 'Geography', Com: 'Commerce', Acc: 'Principles of Accounts', Art: 'Fine Art', Mus: 'Music', Fre: 'French', Yor: 'Yoruba', Igb: 'Igbo', Hau: 'Hausa', Hec: 'Home Economics', Cmp: 'Computer Studies', Phe: 'Physical and Health Education', Civ: 'Civic Education' };
   /* Each course line: Name|UTME combo (blank = category default)|CPD scores|About~Careers
      CPD = three digits 1-9: Competitiveness (how hard to get in), Pay potential, Job demand.
@@ -36921,64 +36341,10 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   }
   var UCAT = { h: 'health', e: 'eng', c: 'comp', s: 'sci', a: 'agric', n: 'env', l: 'law', o: 'social', m: 'mgt', d: 'edu', r: 'arts', x: 'media' };
   var CAT_LET = {}; Object.keys(UCAT).forEach(function (k) { CAT_LET[UCAT[k]] = k; });
-  var UNI_RAW = [
-    'UNILAG|University of Lagos|F|Lagos|hecsnloumdrx', 'UI|University of Ibadan|F|Oyo|hecsanloumdrx', 'UNN|University of Nigeria, Nsukka|F|Enugu|hecsanloumdrx',
-    'ABU|Ahmadu Bello University|F|Kaduna|hecsanloumdrx', 'OAU|Obafemi Awolowo University|F|Osun|hecsanloumdr', 'UNIBEN|University of Benin|F|Edo|hecsanloumdrx',
-    'UNILORIN|University of Ilorin|F|Kwara|hecsanloumdrx', 'UNIPORT|University of Port Harcourt|F|Rivers|hecsanloumdrx', 'UNICAL|University of Calabar|F|Cross River|hecsaloumdrx',
-    'UNIJOS|University of Jos|F|Plateau|hecsanloumdrx', 'BUK|Bayero University Kano|F|Kano|hecsanloumdrx', 'UNIABUJA|University of Abuja|F|FCT|hecsaloumdrx',
-    'UNIZIK|Nnamdi Azikiwe University|F|Anambra|hecsanloumdrx', 'UNIUYO|University of Uyo|F|Akwa Ibom|hecsanloumdrx', 'UNIMAID|University of Maiduguri|F|Borno|hecsanloumdr',
-    'UDUS|Usmanu Danfodiyo University|F|Sokoto|hecsaloumdr', 'FUTA|Federal University of Technology, Akure|F|Ondo|ecsan', 'FUTMINNA|Federal University of Technology, Minna|F|Niger|ecsan',
-    'FUTO|Federal University of Technology, Owerri|F|Imo|hecsan', 'FUNAAB|Federal University of Agriculture, Abeokuta|F|Ogun|ecsan' + 'a', 'MOUAU|Michael Okpara University of Agriculture, Umudike|F|Abia|ecsan' + 'a',
-    'LASU|Lagos State University|S|Lagos|hecsanloumdrx', 'OOU|Olabisi Onabanjo University|S|Ogun|hecsaloumdrx', 'UNIOSUN|Osun State University|S|Osun|hecsaloumdr',
-    'EKSU|Ekiti State University|S|Ekiti|hecsaloumdrx', 'AAUA|Adekunle Ajasin University|S|Ondo|csaloumdr', 'LAUTECH|Ladoke Akintola University of Technology|S|Oyo|hecsam',
-    'DELSU|Delta State University|S|Delta|hecsaloumdrx', 'IMSU|Imo State University|S|Imo|hecsaloumdrx', 'ESUT|Enugu State University of Science and Technology|S|Enugu|hecsanloumd',
-    'COOU|Chukwuemeka Odumegwu Ojukwu University|S|Anambra|hcsaloumdrx', 'ABSU|Abia State University|S|Abia|hcsaloumdrx', 'RSU|Rivers State University|S|Rivers|ecsnloumdrx',
-    'COVENANT|Covenant University|P|Ogun|hecsnloumx', 'BABCOCK|Babcock University|P|Ogun|hecsaloumdrx', 'BOWEN|Bowen University|P|Osun|hecsaloumx',
-    'ABUAD|Afe Babalola University|P|Ekiti|hecsanloum', 'REDEEMERS|Redeemer\'s University|P|Osun|hecsloumx', 'LANDMARK|Landmark University|P|Kwara|aecsm',
-    'NILE|Nile University of Nigeria|P|FCT|ecsloum', 'BAZE|Baze University|P|FCT|hecnloum', 'LEADCITY|Lead City University|P|Oyo|csloumx',
-    'PAU|Pan-Atlantic University|P|Lagos|cmox', 'MADONNA|Madonna University|P|Enugu|hecsloumx'
-  ];
-  var UNIS = UNI_RAW.map(function (l) { var p = l.split('|'); return { k: p[0], n: p[1], t: p[2], s: p[3], c: p[4] }; });
   /* Specialised courses only some schools run. Everything else falls back to category-level "universities to check". */
-  var UNI_ONLY = {
-    'Medicine and Surgery': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNILORIN,UNIPORT,UNICAL,UNIJOS,BUK,UNIMAID,UDUS,UNIZIK,UNIUYO,LASU,EKSU,LAUTECH,DELSU,IMSU,ESUT,COOU,ABSU,UNIOSUN,OOU,BABCOCK,BOWEN,ABUAD,COVENANT,REDEEMERS,MADONNA',
-    'Dentistry and Dental Surgery': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNIPORT,UNIMAID,ABUAD',
-    'Pharmacy': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNIPORT,UNICAL,UNIJOS,BUK,UNIMAID,UNIUYO,UDUS,UNIZIK,LASU,BABCOCK,BOWEN,ABUAD,MADONNA',
-    'Veterinary Medicine': 'UI,UNN,ABU,UNIMAID,UNIABUJA,UDUS,UNIJOS,FUNAAB,MOUAU',
-    'Architecture': 'UNILAG,UI,UNN,ABU,OAU,UNIBEN,UNILORIN,UNIPORT,UNIJOS,UNIZIK,FUTA,FUTMINNA,FUTO,COVENANT,ABUAD,BAZE',
-    'Petroleum Engineering': 'UI,UNILAG,UNIPORT,UNIBEN,ABU,FUTO,UNIUYO,COVENANT,ABUAD',
-    'Islamic Law': 'ABU,BUK,UDUS,UNILORIN,UNIMAID',
-    'Common and Islamic Law': 'ABU,BUK,UDUS,UNILORIN,UNIMAID'
-  };
-  var UNI_MORE = [["Abubakar Tafawa Balewa University, Bauchi", "F"], ["Federal University Gashua, Yobe", "F"], ["Federal University of Petroleum Resources, Effurun", "F"], ["Federal University, Dutse, Jigawa State", "F"], ["Federal University, Dutsin-Ma, Katsina", "F"], ["Federal University, Kashere, Gombe State", "F"], ["Federal University, Lafia, Nasarawa State", "F"], ["Federal University, Lokoja, Kogi State", "F"], ["Alex Ekwueme University, Ndufu-Alike, Ebonyi State", "F"], ["Federal University, Otuoke, Bayelsa", "F"], ["Federal University, Oye-Ekiti, Ekiti State", "F"], ["Federal University, Wukari, Taraba State", "F"], ["Federal University, Birnin Kebbi", "F"], ["Federal University, Gusau, Zamfara", "F"], ["Modibbo Adama University of Technology, Yola", "F"], ["National Open University of Nigeria, Abuja", "F"], ["Nigeria Police Academy, Wudil", "F"], ["Nigerian Defence Academy, Kaduna", "F"], ["Joseph Sarwuan Tarka University, Makurdi", "F"], ["Nigerian Maritime University, Okerenkoko, Delta State", "F"], ["Air Force Institute of Technology, Kaduna", "F"], ["Nigerian Army University, Biu", "F"], ["Federal University of Health Sciences, Otukpo, Benue State", "F"], ["Federal University of Agriculture, Zuru, Kebbi State", "F"], ["Federal University of Technology, Babura, Jigawa State", "F"], ["Federal University of Technology, Ikot Abasi, Akwa Ibom State", "F"], ["Federal University of Health Sciences, Azare, Bauchi State", "F"], ["Federal University of Health Sciences, Ila Orangun, Osun State", "F"], ["David Nweze Umahi Federal University of Medical Sciences, Uburu", "F"], ["Admiralty University, Ibusa, Delta State", "F"], ["Federal University of Transportation, Daura, Katsina", "F"], ["African Aviation and Aerospace University", "F"], ["National University of Science and Technology, Abuja", "F"], ["Federal University of Agriculture, Bassam-Biri, Bayelsa", "F"], ["Federal University of Health Sciences, Kwale, Delta State", "F"], ["Federal University of Health Sciences, Katsina", "F"], ["Federal University of Agriculture, Mubi", "F"], ["Federal University of Education, Zaria, Kaduna State", "F"], ["Alvan Ikoku Federal University of Education, Owerri, Imo State", "F"], ["Yusuf Maitama Sule Federal University of Education, Kano", "F"], ["Adeyemi Federal University of Education, Ondo", "F"], ["Federal University of Allied Health Sciences, Enugu", "F"], ["Federal University of Medicine and Medical Sciences, Abeokuta", "F"], ["Federal University of Education, Pankshin, Plateau State", "F"], ["Federal University of Education, Kontagora, Niger State", "F"], ["University of Maritime Studies, Oron, Akwa Ibom State", "F"], ["Federal University of Environment and Technology, Tai Town, Ogoniland, Rivers State", "F"], ["Federal University of Applied Sciences, Kachia, Kaduna State", "F"], ["Tai Solarin Federal University of Education, Ijagun, Ijebu Ode", "F"], ["Federal University of Agriculture and Developmental Studies, Iragbuji, Osun State", "F"], ["Federal University of Technology and Environmental Studies, Iyin-Ekiti, Ekiti State", "F"], ["Federal University of Agriculture and Technology, Okeho, Oyo State", "F"], ["Federal University of Health Science and Technology, Tsafe", "F"], ["Federal University of Agriculture and Technology, Obio-Akpa, Akwa Ibom State", "F"], ["Federal University of Science and Technology, Epe", "F"], ["Federal University of Science and Technology, Kabo, Kano", "F"], ["Ambrose Alli University, Ekpoma", "S"], ["Rev. Fr. Moses Orshio Adasu (Formerly Benue State University), Makurdi", "S"], ["Prince Abubakar Audu University Anyigba", "S"], ["Ebonyi State University, Abakaliki", "S"], ["Aliko Dangote University of Science & Technology, Wudil", "S"], ["Niger Delta University Yenagoa", "S"], ["Adamawa State University Mubi", "S"], ["Nasarawa State University Keffi", "S"], ["University of Cross River State, Calabar", "S"], ["Gombe State University, Gombe", "S"], ["Kaduna State University, Kaduna", "S"], ["Ibrahim Badamasi Babangida University, Lapai", "S"], ["Plateau State University Bokkos", "S"], ["Yobe State University, Damaturu", "S"], ["Kebbi State University of Science and Technology, Aliero", "S"], ["Umar Musa Yar'Adua University Katsina", "S"], ["Olusegun Agagu University of Science and Technology, Okitipupa, Ondo", "S"], ["Taraba State University, Jalingo", "S"], ["Kwara State University, Ilorin", "S"], ["Sokoto State University", "S"], ["Akwa Ibom State University, Ikot Akpaden", "S"], ["Ignatius Ajuru University of Education, Rumuolumeni", "S"], ["Bauchi State University, Gadau", "S"], ["Northwest University Kano", "S"], ["First Technical University Ibadan", "S"], ["Sule Lamido University, Kafin Hausa, Jigawa", "S"], ["University of Medical Sciences, Ondo City, Ondo State", "S"], ["Edo State University, Iyamho", "S"], ["Kingsley Ozumba Mbadiwe University Ogboko, Imo State", "S"], ["University of Africa Toru Orua, Bayelsa State", "S"], ["Kashim Ibrahim University, Maiduguri", "S"], ["Moshood Abiola University of Science and Technology Abeokuta", "S"], ["Zamfara State University", "S"], ["Bayelsa Medical University", "S"], ["University of Agriculture and Environmental Sciences Umuagwo, Imo State", "S"], ["Confluence University of Science and Technology Osara, Kogi", "S"], ["Bamidele Olumilua University of Science and Technology Ikere, Ekiti State", "S"], ["University of Delta, Agbor", "S"], ["Delta University of Science and Technology, Ozoro", "S"], ["Dennis Osadebe University, Asaba", "S"], ["Lagos State University of Education, Ijanikin", "S"], ["Lagos State University of Science and Technology Ikorodu", "S"], ["Shehu Shagari University of Education, Sokoto", "S"], ["State University of Medical and Applied Sciences, Igbo-Eno, Enugu", "S"], ["University of Ilesa, Osun State", "S"], ["Emmanuel Alayande University of Education, Oyo", "S"], ["Kogi State University, Kabba", "S"], ["AbdulKadir Kure University, Minna, Niger State", "S"], ["Kwara State University of Education, Ilorin", "S"], ["Abdulsalam Abubakar University of Agriculture and Climate Action, Mokwa, Niger State", "S"], ["Ebonyi State University of ICT, Science and Technology, Oferekpe", "S"], ["Cross River University of Education and Entrepreneurship, Akampa", "S"], ["Benue State University of Agriculture Science and Technology, Ihugh", "S"], ["University of Aeronautics and Aerospace Engineering, Ezza, Ebonyi State", "S"], ["University of Innovation, Science and Technology, Omuma, Imo State", "S"], ["Taraba State University of Tropical Agriculture, Science, Technology and Climate Action, Gembu", "S"], ["Jigawa State University of Medical and Allied Health Sciences, Majia", "S"], ["Achievers University, Owo", "P"], ["Adeleke University, Ede", "P"], ["African University of Science and Technology, Abuja", "P"], ["Ajayi Crowther University, Ibadan", "P"], ["Al-Hikmah University, Ilorin", "P"], ["Al-Qalam University, Katsina", "P"], ["American University of Nigeria, Yola", "P"], ["Augustine University", "P"], ["Bells University of Technology, Otta", "P"], ["Benson Idahosa University, Benin City", "P"], ["Bingham University, New Karu", "P"], ["Caleb University, Lagos", "P"], ["Caritas University, Enugu", "P"], ["Chrisland University", "P"], ["Crawford University, Igbesa", "P"], ["Crescent University", "P"], ["Edwin Clark University, Kaigbodo", "P"], ["Elizade University, Ilara-Mokin", "P"], ["Evangel University, Akaeze", "P"], ["Fountain University, Osogbo", "P"], ["Godfrey Okoye University, Ugwuomu-Nike, Enugu", "P"], ["Gregory University, Uturu", "P"], ["Hallmark University, Ijebi Itele, Ogun", "P"], ["Hezekiah University, Umudi", "P"], ["Igbinedion University, Okada", "P"], ["Joseph Ayo Babalola University, Ikeji-Arakeji", "P"], ["Kings University, Ode Omu", "P"], ["Kwararafa University, Wukari", "P"], ["McPherson University, Seriki Sotayo, Ajebo", "P"], ["Michael & Cecilia Ibru University", "P"], ["Mountain Top University", "P"], ["Novena University, Ogume", "P"], ["Obong University, Obong Ntak", "P"], ["Oduduwa University, Ipetumodu, Osun State", "P"], ["Paul University, Awka, Anambra State", "P"], ["Renaissance University, Enugu", "P"], ["Rhema University, Obeama-Asa, Rivers State", "P"], ["Ritman University, Ikot Ekpene, Akwa Ibom", "P"], ["Salem University, Lokoja", "P"], ["Glorious Vision University, Ogwa, Edo State", "P"], ["Southwestern University, Oku Owa", "P"], ["Summit University, Offa", "P"], ["Tansian University, Umunya", "P"], ["University of Mkar, Mkar", "P"], ["Veritas University, Abuja", "P"], ["Wellspring University, Evbuobanosa, Edo State", "P"], ["Wesley University, Ondo", "P"], ["Western Delta University, Oghara, Delta State", "P"], ["Christopher University, Mowe", "P"], ["Kola Daisi University, Ibadan, Oyo State", "P"], ["Anchor University, Ayobo, Lagos State", "P"], ["Dominican University, Ibadan, Oyo State", "P"], ["Legacy University, Okija, Anambra State", "P"], ["Arthur Jarvis University, Akpoyubo, Cross River State", "P"], ["Ojaja University, Eiyenkorin, Kwara State", "P"], ["Coal City University, Enugu State", "P"], ["Clifford University, Owerrinta, Abia State", "P"], ["Spiritan University, Nneochi, Abia State", "P"], ["Precious Cornerstone University, Oyo", "P"], ["PAMO University of Medical Sciences, Port Harcourt", "P"], ["Atiba University, Oyo", "P"], ["Eko University of Medical and Health Sciences, Ijanikin, Lagos", "P"], ["Skyline University, Kano", "P"], ["Greenfield University, Kaduna", "P"], ["Dominion University, Ibadan, Oyo State", "P"], ["Trinity University, Ogun State", "P"], ["Westland University, Iwo, Osun State", "P"], ["Topfaith University, Mkpatak, Akwa Ibom State", "P"], ["Thomas Adewumi University, Oko-Irese, Kwara State", "P"], ["Maranatha University, Lagos", "P"], ["Ave Maria University, Piyanko, Nasarawa State", "P"], ["Al-Istiqama University, Sumaila, Kano State", "P"], ["Mudiame University, Irrua, Edo State", "P"], ["Havilla University, Nde-Ikom, Cross River State", "P"], ["Claretian University of Nigeria, Nekede, Imo State", "P"], ["Karl-Kumm University, Vom, Plateau State", "P"], ["James Hope University, Lagos", "P"], ["Maryam Abacha American University of Nigeria, Kano State", "P"], ["Capital City University, Kano State", "P"], ["Ahman Pategi University, Kwara State", "P"], ["University of Offa, Kwara State", "P"], ["Mewar International University, Masaka, Nasarawa State", "P"], ["Edusoko University, Bida, Niger State", "P"], ["Philomath University, Kuje, Abuja", "P"], ["Anan University, Kwall, Plateau State", "P"], ["North Eastern University, Gombe", "P"], ["Al-Ansar University, Maiduguri, Borno", "P"], ["Margaret Lawrence University, Umunede, Delta State", "P"], ["Khalifa Isiyaku Rabiu University, Kano", "P"], ["Sports University, Idumuje, Ugboko, Delta State", "P"], ["Baba Ahmed University, Kano State", "P"], ["Saisa University of Medical Sciences and Technology, Sokoto State", "P"], ["Nigerian British University, Asa, Abia State", "P"], ["Peter University, Achina-Onneh, Anambra State", "P"], ["Newgate University, Minna, Niger State", "P"], ["European University of Nigeria, Duboyi, FCT", "P"], ["NorthWest University, Sokoto State", "P"], ["Rayhaan University, Kebbi", "P"], ["Muhammad Kamalud University, Kwara", "P"], ["Sam Maris University, Ondo", "P"], ["Aletheia University, Ago-Iwoye, Ogun State", "P"], ["Lux Mundi University, Umuahia, Abia State", "P"], ["Maduka University, Ekwegbe, Enugu State", "P"], ["PeaceLand University, Enugu State", "P"], ["Amadeus University, Amizi, Abia State", "P"], ["Vision University, Ikogbo, Ogun State", "P"], ["Azman University, Kano State", "P"], ["Huda University, Gusau, Zamfara State", "P"], ["Franco British International University, Kaduna State", "P"], ["Canadian University of Nigeria, Abuja", "P"], ["Gerar University of Medical Science, Imope Ijebu, Ogun State", "P"], ["British Canadian University, Obufu, Cross River State", "P"], ["Hensard University, Toru-Orua, Sagbama, Bayelsa State", "P"], ["Amaj University, Kwali, Abuja", "P"], ["Phoenix University, Agwada, Nasarawa State", "P"], ["Wigwe University, Isiokpo, Rivers State", "P"], ["Hillside University of Science and Technology, Okemisi, Ekiti State", "P"], ["University on the Niger, Umunya, Anambra State", "P"], ["Elrazi Medical University, Yargaya, Kano State", "P"], ["Venite University, Iloro-Ekiti, Ekiti State", "P"], ["Shanahan University, Onitsha, Anambra State", "P"], ["The Duke Medical University, Calabar, Cross River State", "P"], ["Mercy Medical University, Iwo, Ogun State", "P"], ["Cosmopolitan University, Abuja", "P"], ["Miva Open University, Abuja", "P"], ["Iconic Open University, Sokoto State", "P"], ["West Midlands Open University, Ibadan, Oyo State", "P"], ["Al-Muhibbah Open University, Abuja", "P"], ["El-Amin University, Minna, Niger State", "P"], ["College of Petroleum and Energy Studies, Kaduna State", "P"], ["Jewel University, Gombe State", "P"], ["Prime University, Kuje, Abuja", "P"], ["Nigerian University of Technology and Management, Apapa, Lagos State", "P"], ["Al-Bayan University, Ankpa, Kogi State", "P"], ["Lighthouse University, Evbobanosa, Edo State", "P"], ["African University of Economics, Abuja", "P"], ["New City University, Ayetoro, Ogun State", "P"], ["University of Fortune, Igbotako, Ondo State", "P"], ["Eranova University, Abuja", "P"], ["Minaret University, Ikirun, Osun State", "P"], ["Abdulrasaq Abubakar Toyin University, Oke-Ogba, Ganmo, Ilorin, Kwara State", "P"], ["Southern Atlantic University, Uyo, Akwa Ibom State", "P"], ["Lens University, Ilemona, Kwara State", "P"], ["Monarch University, Iyesi-Ota, Ogun State", "P"], ["Tonine Iredia University of Communication, Benin City, Edo State", "P"], ["Isaac Balami University of Aeronautics and Management, Lagos State", "P"], ["Kevin Eze University, Mgbowo, Enugu State", "P"], ["Tazkiyah University, Kaduna State", "P"], ["Leadership University, Abuja", "P"], ["Jimoh Babalola University, Ilorin, Kwara State", "P"], ["Bridget University, Mbaise, Okirika-Nweke, Imo State", "P"], ["Greenland University, Jalingo, Taraba State", "P"], ["JEFAP University, Suleja, Niger State", "P"], ["Azione Verde University, Amaigbo, Imo State", "P"], ["Unique Open University, Ojo, Lagos State", "P"], ["American Open University, Abeokuta, Ogun State", "P"], ["Millenium Crest University, Ikare Akoko, Ondo State", "P"], ["Abdulfattah Durojaiye University, Abeokuta, Ogun State", "P"], ["Euston University, Abakaliki, Ebonyi State", "P"], ["Adeche Momoh University, Igarra, Edo State", "P"], ["Sani Bello University, Kontagora, Niger State", "P"], ["Godday Erewa University, Sapele, Delta State", "P"], ["Owolabi University, Oke Ila Orangun", "P"], ["Regnum Medical University, Anthony, Lagos State", "P"], ["City University, Abuja", "P"], ["Transatlantic University of Medicine and Health Sciences, Umuchukwu, Anambra State", "P"], ["Maria Assumpta University, Owerri, Imo State", "P"], ["High Flyers University, Ikere-Ekiti, Ekiti State", "P"], ["Ummah University of Nigeria, Abuja", "P"], ["Pearl University, Calabar, Cross River State", "P"], ["Omega University, Kaduna", "P"]];
   var TYPE_L = { F: 'Federal', S: 'State', P: 'Private' };
-  function unisFor(c) {
-    var only = UNI_ONLY[c.n], list;
-    if (only) { var ks = only.split(','); list = UNIS.filter(function (u) { return ks.indexOf(u.k) >= 0; }); return { list: list, exact: true }; }
-    var L = CAT_LET[c.cat]; list = UNIS.filter(function (u) { return u.c.indexOf(L) >= 0; });
-    return { list: list, exact: false };
-  }
-  function uniHtml(c) {
-    var r = unisFor(c), all = r.list, cnt = { F: 0, S: 0, P: 0 }; all.forEach(function (u) { cnt[u.t]++; });
-    if (!all.length) return '';
-    var f = st.uf !== 'all' && cnt[st.uf] ? st.uf : 'all', shown = f === 'all' ? all : all.filter(function (u) { return u.t === f; }), lim = st.uall ? shown.length : 6;
-    var tabs = [['all', 'All ' + all.length]].concat(['F', 'S', 'P'].filter(function (t) { return cnt[t]; }).map(function (t) { return [t, TYPE_L[t] + ' ' + cnt[t]]; }));
-    var h = '<div class="cx-k">🏫 ' + (r.exact ? 'Universities offering this' : 'Universities to check') + '</div>' +
-      '<p class="cx-sm">' + (r.exact ? 'Well-known schools that run this course. The list is not complete, so also check the JAMB brochure.' : 'Well-known schools that usually run ' + esc(c.cl) + ' programmes. We have not confirmed that each one offers ' + esc(c.n) + ', so check the JAMB brochure.') + '</p>' +
-      '<div class="cx-uf">' + tabs.map(function (a) { return '<button type="button" class="' + (f === a[0] ? 'on' : '') + '" data-cx="uf" data-t="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
-    shown.slice(0, lim).forEach(function (u) { h += '<div class="cx-uni"><div><b>' + esc(u.n) + '</b><span>📍 ' + esc(u.s === 'FCT' ? 'FCT, Abuja' : u.s + ' State') + '</span></div><i class="' + u.t + '">' + TYPE_L[u.t] + '</i></div>'; });
-    if (shown.length > 6) h += '<button type="button" class="cx-link" data-cx="uall">' + (st.uall ? 'Show less ▲' : 'Show all ' + shown.length + ' ▼') + '</button>';
-    var mo = UNI_MORE.filter(function (u) { return f === 'all' || u[1] === f; });
-    if (mo.length) {
-      h += '<button type="button" class="cx-more-btn" data-cx="umore">' + (st.umore ? '▲ Hide other universities' : '➕ More NUC-approved universities (' + mo.length + ')') + '</button>';
-      if (st.umore) {
-        h += '<p class="cx-sm">These are approved by NUC, but we have not confirmed which courses each one runs. Check the school admission page or the JAMB brochure for ' + esc(c.n) + '.</p>';
-        mo.slice(0, st.ulim).forEach(function (u) { h += '<div class="cx-uni"><div><b>' + esc(u[0]) + '</b></div><i class="' + u[1] + '">' + TYPE_L[u[1]] + '</i></div>'; });
-        if (mo.length > st.ulim) h += '<button type="button" class="cx-link" data-cx="ulim">Show 30 more (' + (mo.length - st.ulim) + ' left) ▼</button>';
-      }
-    }
-    return h;
-  }
+
+
   function backups(c) {
     var idx = COURSES.indexOf(c), prim = slots(c.combo).map(function (o) { return o[0]; }), hard = c.c >= 5, out = [];
     COURSES.forEach(function (d, j) {
@@ -37117,7 +36483,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   /* ---------- advisor memory (lives only while the Subject Combination page is open) ---------- */
   var adv = { open: false, msgs: [], qr: [], flow: null, sel: [] };
   function resetAdv() { adv.open = false; adv.msgs = []; adv.qr = []; adv.flow = null; adv.sel = []; }
-  function lensName(l) { return (LENSES.filter(function (x) { return x[0] === l; })[0] || LENSES[0])[1].replace(/^\S+\s/, ''); }
+
   function listHtml(ids, lens, start) {
     return '<div class="cx-ml">' + ids.map(function (i, k) { var c = COURSES[i]; return '<div class="cx-li" data-adv="open" data-i="' + i + '"><span class="n">' + ((start || 0) + k + 1) + '</span><span class="t"><b>' + esc(c.n) + '</b><em>' + esc(c.ce + ' ' + c.cl) + ' · ' + esc(lensStat(c, lens || 'ov')) + '</em></span></div>'; }).join('') + '</div>';
   }
@@ -37232,7 +36598,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   var FAQ = [
     [/(change|switch|wrong|correct(ion)?)\b.*\b(course|institution|school)|\b(course|school)\b.*\b(change|switch)/, 'You can usually change your course or institution through JAMB\'s correction or change-of-course service while it is open. Watch JAMB\'s official announcements and use only the official JAMB portal.'],
     [/cut ?off|pass mark|what score|jamb score|utme score|score should|good score|aggregate/, 'Cut-off marks are set by each university and change every year. JAMB sets only a national minimum. Competitive courses (Medicine, Pharmacy, Law, Nursing, Engineering) need much higher scores. Open any course and look at the Cut-off section for a rough guide, then check your school\'s admission page.'],
-    [/universit|which schools?|where (can|do) i (study|read)|institutions?/, 'Open any course in Browse and scroll down to the Universities section. It lists well-known federal, state and private schools you can filter by type. It is a guide, so always confirm that a school offers your exact course in the JAMB brochure.'],
+    [/universit|which schools?|where (can|do) i (study|read)|institutions?/, 'Please check the official JAMB brochure for the schools that offer your course.'],
     [/post ?utme|post ?jamb|screening/, 'Post-UTME is the extra screening some schools run after JAMB. Many use your UTME score plus O\'Level results (and sometimes a test or interview) to calculate your admission aggregate. Check each school\'s portal for its format.'],
     [/o ?level|waec|neco|credit|result/, 'Most courses ask for at least five credits (C6 or better) including English and Mathematics, plus subjects related to the course. Some schools allow two sittings. Open a course to see the usual O\'Level note for it, then confirm with the school.'],
     [/direct entry|a ?level|\bnd\b|\bhnd\b|\bnce\b|ijmb|jupeb/, 'Direct Entry lets you join 200 level if you already hold a qualification like IJMB, JUPEB, ND, HND or NCE. It has its own subject rules, so check the school\'s direct entry requirements.'],
@@ -37288,7 +36654,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   var st = { q: '', cat: 'all', open: -1, uf: 'all', uall: false, umore: false, ulim: 30, show: 40, tab: 'browse', lens: 'ov', rshow: 15 };
   function waLink(msg) { return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg); }
   function goAdmin(c) {
-    var q = st.q.trim(), msg = c ? 'Hello, I want to study ' + c.n + '. Please advise me on the JAMB subject combination and requirements.' : (q ? 'Hello, I could not find "' + q + '" in the MyUTME courses list. Please advise me on the JAMB subject combination.' : 'Hello, I need free educational consulting on choosing a course and JAMB subject combination.');
+    var q = st.q.trim(), msg = 'Hello, please advise me on the JAMB subject combination' + (c ? ' and requirements for ' + c.n : (q ? ' for ' + q : '')) + '.';
     window.open(waLink(msg), '_blank');
   }
   function goHome() { try { setView('home'); syncUrlForView('home'); render(); } catch (e) { location.href = '/'; } }
@@ -37304,7 +36670,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       '<div class="cx-k">🎯 Cut-off (guide)</div><p>' + esc(cutBand(c)) + '</p>' +
       '<div class="cx-bars"><div><span>Competition</span><i><u style="width:' + (c.c / 9 * 100) + '%"></u></i><b>' + lbl(c.c) + '</b></div></div>' +
       '<div class="cx-k">🏅 Ranking</div><p>#' + c.crk + ' of ' + CAT_COUNT[c.cat] + ' in ' + esc(c.cl) + ' · #' + c.rk + ' of ' + COURSES.length + ' overall</p>' +
-      bkHtml(c) + uniHtml(c) + '<p class="cx-warn">Requirements can differ by university. Always confirm in the JAMB brochure or the school\'s admission page.</p>' +
+      bkHtml(c) + '<p class="cx-warn">Requirements can differ by university. Always confirm in the JAMB brochure or the school\'s admission page.</p>' +
       '<div class="cx-acts"><button data-cx="adv" data-i="' + i + '">✨ Ask Advisor</button><button data-cx="admin" data-i="' + i + '" class="wa">💬 Talk to a Consultant (free)</button></div></div>';
   }
   function cardHtml(i, rankNo, lens) {
@@ -37334,23 +36700,13 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
   }
   function rankHtml() {
     var h = '<p class="cx-note">Courses are ranked from first to last, overall and inside each category. These are guidance estimates, not official JAMB data.</p>';
-    if (st.cat === 'all') {
-      var ids = ranked('all', st.lens);
-      h += '<h3 class="cx-h">' + 'Top courses overall' + '</h3>';
-      ids.slice(0, st.rshow).forEach(function (i, k) { h += cardHtml(i, k + 1, st.lens); });
-      if (ids.length > st.rshow) h += '<button class="cx-more-btn" data-cx="rmore">Show more</button>';
-      h += '<h3 class="cx-h">Best in each category</h3>';
-      CATS.forEach(function (c) {
-        h += '<div class="cx-cathead">' + c[2] + ' ' + esc(c[1]) + '</div>';
-        ranked(c[0], st.lens).slice(0, 3).forEach(function (i, k) { h += cardHtml(i, k + 1, st.lens); });
-        h += '<button class="cx-link" data-cx="cat" data-c="' + c[0] + '">See all ' + esc(c[1]) + ' →</button>';
-      });
-    } else {
-      var cid = ranked(st.cat, st.lens);
-      h += '<h3 class="cx-h">' + esc(CAT_NAME[st.cat]) + ' · ranking' + '</h3>';
-      cid.slice(0, st.rshow).forEach(function (i, k) { h += cardHtml(i, k + 1, st.lens); });
-      if (cid.length > st.rshow) h += '<button class="cx-more-btn" data-cx="rmore">Show more (' + (cid.length - st.rshow) + ' left)</button>';
-    }
+    var all = st.cat === 'all', ids = ranked(st.cat, st.lens);
+    if (!all) h += '<button class="cx-link" data-cx="cat" data-c="all">← All rankings</button>';
+    h += '<h3 class="cx-h">' + (all ? 'All courses, 1 to ' + ids.length : esc(CAT_NAME[st.cat]) + ' ranking') + '</h3>';
+    ids.slice(0, st.rshow).forEach(function (i, k) { h += cardHtml(i, k + 1, st.lens); });
+    if (ids.length > st.rshow) h += '<button class="cx-more-btn" data-cx="rmore">See more (' + (ids.length - st.rshow) + ' left)</button>';
+    h += '<button class="cx-more-btn" data-cx="cats">Categories ' + (st.cats ? '▲' : '▼') + '</button>';
+    if (st.cats) CATS.forEach(function (c) { h += '<button class="cx-link" data-cx="cat" data-c="' + c[0] + '">' + c[2] + ' ' + esc(c[1]) + '</button>'; });
     return h;
   }
   function bodyHtml() { return st.tab === 'rank' ? rankHtml() : browseHtml(); }
@@ -37358,8 +36714,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     return '<div class="cx-wrap"><div class="cx-hero"><button class="cx-home" data-cx="home" aria-label="Home">← Home</button><h1>Subject Combination</h1><p>JAMB / UTME subjects for ' + COURSES.length + ' courses across ' + CATS.length + ' categories, with rankings.</p>' +
       '<div class="cx-search"><span>🔎</span><input id="cx-q" type="search" placeholder="Search a course, e.g. Law, Nursing, Physics" value="' + esc(st.q) + '" autocomplete="off" enterkeyhint="search"></div></div>' +
       '<div class="cx-tabs"><button class="' + (st.tab === 'browse' ? 'on' : '') + '" data-cx="tab" data-t="browse">📘 Browse courses</button><button class="' + (st.tab === 'rank' ? 'on' : '') + '" data-cx="tab" data-t="rank">🏆 Rankings</button></div>' +
-      '<div class="cx-chipsbar" id="cx-cats"><button class="' + (st.cat === 'all' ? 'on' : '') + '" data-cx="cat" data-c="all">All</button>' + CATS.map(function (c) { return '<button class="' + (st.cat === c[0] ? 'on' : '') + '" data-cx="cat" data-c="' + c[0] + '">' + c[2] + ' ' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
-      '<div class="cx-help"><div><b>Not sure what to choose?</b><span>The Course Advisor answers instantly. Or ask our free consultant (' + WA_SHOW + ').</span></div><div class="cx-acts"><button data-cx="adv" data-i="-1">✨ Ask Advisor</button><button data-cx="admin" data-i="-1" class="wa">💬 Talk to a Consultant</button></div></div>' +
+      '<div class="cx-chipsbar" id="cx-cats"' + (st.tab === 'rank' ? ' style="display:none"' : '') + '><button class="' + (st.cat === 'all' ? 'on' : '') + '" data-cx="cat" data-c="all">All</button>' + CATS.map(function (c) { return '<button class="' + (st.cat === c[0] ? 'on' : '') + '" data-cx="cat" data-c="' + c[0] + '">' + c[2] + ' ' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="cx-help"><div><b>Not sure what to choose?</b><span>The Course Advisor answers instantly.</span></div><div class="cx-acts"><button data-cx="adv" data-i="-1">✨ Ask Advisor</button><button data-cx="admin" data-i="-1" class="wa">💬 Talk to a Consultant</button></div></div>' +
       '<div id="cx-list">' + bodyHtml() + '</div></div>';
   }
   function css() {
@@ -37475,13 +36831,14 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
         if (a === 'adv') { openAdv(i >= 0 ? 'Tell me about ' + COURSES[i].n : (b.dataset.q ? b.dataset.q : '')); return; }
         if (a === 'admin') { goAdmin(i >= 0 ? COURSES[i] : null); return; }
         if (a === 'more') { st.show += 40; refresh(root); return; }
-        if (a === 'rmore') { st.rshow += 15; refresh(root); return; }
+        if (a === 'cats') { st.cats = !st.cats; refresh(root); return; }
+      if (a === 'rmore') { st.rshow += 15; refresh(root); return; }
         if (a === 'uf') { st.uf = b.dataset.t; st.uall = false; st.ulim = 30; refresh(root); return; }
         if (a === 'umore') { st.umore = !st.umore; st.ulim = 30; refresh(root); return; }
         if (a === 'ulim') { st.ulim += 30; refresh(root); return; }
         if (a === 'uall') { st.uall = !st.uall; refresh(root); return; }
         if (a === 'bk') { openCard(root, i); return; }
-        if (a === 'tab') { st.tab = b.dataset.t; st.open = -1; root.querySelectorAll('.cx-tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === st.tab); }); refresh(root); return; }
+        if (a === 'tab') { st.tab = b.dataset.t; st.cat = 'all'; st.cats = false; st.rshow = 15; var bar = root.querySelector('#cx-cats'); bar.style.display = st.tab === 'rank' ? 'none' : ''; bar.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.dataset.c === 'all'); }); st.open = -1; root.querySelectorAll('.cx-tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === st.tab); }); refresh(root); return; }
         if (a === 'lens') { st.lens = b.dataset.l; st.rshow = 15; st.open = -1; refresh(root); return; }
         if (a === 'cat') { st.cat = b.dataset.c; st.open = -1; st.show = 40; st.rshow = 15; if (b.closest('#cx-list')) { st.tab = 'rank'; root.querySelectorAll('.cx-tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === st.tab); }); } root.querySelectorAll('#cx-cats button').forEach(function (x) { x.classList.toggle('on', x.dataset.c === st.cat); }); refresh(root); window.scrollTo(0, 0); return; }
       }
@@ -37793,8 +37150,8 @@ document.addEventListener('click', function (e) {
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function isAdm(){try{return typeof isAdmin==='function'&&isAdmin()}catch(e){return false}}
   function errMsg(e,d){return ((e&&e.message)||d||'Something went wrong').replace(/^.*?:\s*/,'')}
-  function inSeason(){if(window.__muSeasonForce)return true;var d=new Date(),m=d.getMonth(),n=d.getDate();return (m===11&&n>=24)||(m===0&&n<=3)}
-  function adminSeason(){if(window.__muSeasonForce)return true;var d=new Date(),m=d.getMonth(),n=d.getDate();return (m===11&&n>=24)||(m===0&&n<=10)}
+  function inSeason(){if(window.__muSeasonForce)return true;var d=new Date(),m=d.getMonth(),n=d.getDate();return m===11&&n>=24&&n<=26}
+  function adminSeason(){if(window.__muSeasonForce)return true;var d=new Date(),m=d.getMonth(),n=d.getDate();return m===11&&n>=24&&n<=26}
   function greetWord(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===0)return 'Happy New Year!';if(m===11&&n>=27)return 'Happy New Year in advance!';return 'Merry Christmas!'}
   function fmtT(s){s=+s||60;return s%60===0?(s/60)+(s===60?' minute':' minutes'):s+' seconds'}
   window.muGiftAdminTab=function(){return adminSeason()};
@@ -38512,7 +37869,7 @@ document.addEventListener('click', function (e) {
     if(forced==='newyear')return {mode:'newyear',year:mo===11?y+1:y};
     if(mo===11&&(d===24||d===25))return {mode:'christmas',year:y+1};
     if(mo===11&&d>=26)return {mode:'eve',year:y+1};
-    if(mo===0&&d<=3)return {mode:'newyear',year:y};
+
     return null;
   }
   /*ENDPICK*/
@@ -38681,9 +38038,9 @@ document.addEventListener('click', function (e) {
     var a=await head('questions-'+id+'.json');if(a!==404)return true;
     return (await head(id+'.json'))!==404}
   function mark(){
-    document.querySelectorAll('.jn-card[data-action="set-novel"]:not([data-q])').forEach(function(c){
-      var id=c.dataset.subject;c.dataset.q=1;
-      (known[id]||(known[id]=has(id))).then(function(ok){if(ok)return;c.dataset.none=1;c.style.opacity=.5;c.insertAdjacentHTML('beforeend','<small style="display:block">No questions yet</small>')})})}
+    document.querySelectorAll('.jn-card[data-action="set-novel"]:not([data-q]),[data-action="open-subject-modes"]:not([data-q]),[data-action="select-exam-subject"]:not([data-q]),[data-action="select-topic-subject"].tp-row:not([data-q])').forEach(function(c){
+      var id=c.dataset.subject||c.dataset.subjectid,novel=c.dataset.action==='set-novel';c.dataset.q=1;
+      (known[id]||(known[id]=has(id))).then(function(ok){if(ok)return;if(novel){c.dataset.none=1;c.style.opacity=.5}c.insertAdjacentHTML('beforeend','<small style="display:block;color:#b42318;font-weight:700">No questions</small>')})});}
   new MutationObserver(mark).observe(document.body,{childList:true,subtree:true});mark();
   window.addEventListener('click',function(e){
     var c=e.target.closest&&e.target.closest('.jn-card[data-none]');if(!c)return;
@@ -38827,6 +38184,40 @@ document.addEventListener('click', function (e) {
   new MutationObserver(sync).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<style>.tp-topic.empty::after{content:'No questions';display:block;font-size:11px;font-weight:700;color:#b42318}</style>
+<style id="mu-redesign-2027">
+html,.exam-shell-scroll{scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+:root{--mu-soft:0 1px 2px rgba(11,60,40,.06),0 8px 24px -12px rgba(11,60,40,.18);--mu-ease:cubic-bezier(.2,.8,.2,1)}
+body{background:linear-gradient(180deg,#eaf5ef 0,#f6faf7 260px,#f8faf8 100%) fixed!important}
+.card,.mode-card-v2,.ph-mode-card,.course-card,.faq-item,.faq-feature{border-radius:20px!important;border:1px solid rgba(11,110,70,.10)!important;box-shadow:var(--mu-soft)!important}
+.mode-card-v2,.ph-mode-card{background:linear-gradient(150deg,#fff 55%,#eef8f2)!important}
+button,.mode-card-v2,.ph-mode-card,.course-card{transition:transform .18s var(--mu-ease),box-shadow .18s var(--mu-ease),background-color .18s,border-color .18s!important;-webkit-tap-highlight-color:transparent}
+.btn:active,.qa-option:active,.mode-card-v2:active,.ph-mode-card:active,.bottom-nav-item:active,.eq-btn:active{transform:scale(.97)}
+.btn,.act-primary,.act-outline{border-radius:14px!important}
+.btn-green,.act-primary{background:linear-gradient(135deg,#0f9a62,#08603f)!important;box-shadow:0 8px 18px -10px rgba(8,96,63,.7)!important}
+.feature-icon,.help-foot-icon{border-radius:36% 36% 36% 12%!important;box-shadow:0 10px 20px -12px rgba(8,96,63,.6)}
+.bottom-nav{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -8px 24px -16px rgba(11,60,40,.35)!important}
+.bottom-nav-item.active svg{background:#dff2e8;border-radius:999px;padding:3px 12px;box-sizing:content-box}
+/* exam hall look */
+.exam-q-card-v2,.exam-question-card{background:#fff!important;border:1px solid #cfe3d8!important;border-top:5px solid #0b7a4e!important;border-radius:16px!important;box-shadow:var(--mu-soft)!important}
+.exam-q-card-v2 .q-headrow{border-bottom:1px dashed #cfe3d8;padding-bottom:8px;margin-bottom:10px}
+.exam-q-card-v2 .q-num{font-weight:800!important;color:#08603f!important;font-variant-numeric:tabular-nums}
+.exam-q-card-v2 .q-body{line-height:1.6!important}
+.eq-btn{border-radius:12px!important}
+.qa-option{display:flex!important;align-items:center;gap:12px;width:100%;min-height:54px;text-align:left;border:1.5px solid #dbe7e0!important;border-radius:16px!important;background:#fff!important;color:#0e1b15!important}
+.qa-option .qa-letter{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%!important;border:2px solid #0b7a4e;color:#0b7a4e!important;background:#fff!important;font-weight:800}
+.qa-option.selected{border-color:#0b7a4e!important;background:#e7f6ee!important}
+.qa-option.selected .qa-letter,.qa-option.correct .qa-letter{background:#0b7a4e!important;color:#fff!important}
+.qa-option.correct{border-color:#0b7a4e!important;background:#dcf5e6!important}
+.qa-option.wrong{border-color:#c0392b!important;background:#fdecea!important}
+.qa-option.wrong .qa-letter{background:#c0392b!important;border-color:#c0392b;color:#fff!important}
+button:focus-visible{outline:3px solid #e5a100;outline-offset:2px}
+@supports (animation-timeline:view()){
+@keyframes mu-rise{from{opacity:.35;translate:0 18px}to{opacity:1;translate:0 0}}
+.mode-card-v2,.ph-mode-card,.course-card,.cx-card,.faq-item{animation:mu-rise linear both!important;animation-timeline:view()!important;animation-range:entry 0% entry 60%!important}
+}
+@media (prefers-reduced-motion:reduce){html,.exam-shell-scroll{scroll-behavior:auto}.mode-card-v2,.ph-mode-card,.course-card,.cx-card,.faq-item{animation:none!important}}
+</style>
 </body>
 </html>
 
