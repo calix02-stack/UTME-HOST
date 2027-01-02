@@ -25312,7 +25312,7 @@ function renderMockExam() {
         (state.mockSubjectOrder.length > 1 ? '<div class="subject-tabs">' + subjectTabs + '</div>' : '') +
         (qLocked
             ? renderMockLockCard()
-            : (renderExamQCardHeader(currentSubjectIndex + 1, item?.text) +
+            : (renderExamQCardHeader(currentSubjectIndex + 1, item?.text, item?.image) +
                '<div class="exam-options-wrap">' + opts + '</div>')
         ) +
         '</div>' +
@@ -35103,7 +35103,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
       window.__muAskPush=true;
       try{await subscribeToPush()}catch(e){}
       bg.remove();
-      if(Notification.permission==='granted'){try{var reg=await navigator.serviceWorker.ready;reg.showNotification('MyUTME',{body:'Notifications are on. You are all set!',icon:'icon-192.png',badge:'icon-192.png'})}catch(e){}}
+      if(Notification.permission==='granted'){try{var reg=await navigator.serviceWorker.ready;reg.showNotification('MyUTME',{body:'Notifications are on. You are all set!',badge: 'icon-badge-96.png'})}catch(e){}}
     };
   }
   var pt=setInterval(function(){try{if(state.authUser&&!inExam()){clearInterval(pt);setTimeout(pushSheet,2500)}}catch(e){}},1500);
@@ -35409,7 +35409,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--green)!impo
     try {
       if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
       var reg = await navigator.serviceWorker.ready;
-      reg.showNotification(title, { body: body, icon: 'icon-192.png', badge: 'icon-192.png', tag: tag || 'mu-community', renotify: true, data: { url: './' } });
+      reg.showNotification(title, { body: body, badge: 'icon-badge-96.png', tag: tag || 'mu-community', renotify: true, data: { url: './' } });
     } catch (e) {}
   }
   function errKind(e) {
@@ -38217,6 +38217,49 @@ button:focus-visible{outline:3px solid #e5a100;outline-offset:2px}
 .mode-card-v2,.ph-mode-card,.course-card,.cx-card,.faq-item{animation:mu-rise linear both!important;animation-timeline:view()!important;animation-range:entry 0% entry 60%!important}
 }
 @media (prefers-reduced-motion:reduce){html,.exam-shell-scroll{scroll-behavior:auto}.mode-card-v2,.ph-mode-card,.course-card,.cx-card,.faq-item{animation:none!important}}
+</style>
+<script>
+/* One-time refresh of saved questions after an update. Change QUESTIONS_VERSION whenever you upload new question files. */
+(function () {
+  var QUESTIONS_VERSION = '2027-01-02', KEY = 'mu_questions_version', busy = false;
+  function refresh() {
+    try {
+      if (busy || !navigator.onLine || !window.OfflineDB || !window.dbGetAll) return;
+      if (localStorage.getItem(KEY) === QUESTIONS_VERSION) return;
+      busy = true;
+      window.dbGetAll('questions').then(function (rows) {
+        var ids = {};
+        (rows || []).forEach(function (q) { if (q.subject_id) ids[q.subject_id] = 1; });
+        return window.OfflineDB.reconcileAllSubjectFiles(Object.keys(ids));
+      }).then(function (res) {
+        var failed = Object.keys(res).some(function (k) { return res[k] && res[k].status === 'error'; });
+        if (!failed) localStorage.setItem(KEY, QUESTIONS_VERSION);
+        busy = false;
+      }).catch(function () { busy = false; });
+    } catch (e) { busy = false; }
+  }
+  window.addEventListener('load', function () { setTimeout(refresh, 4000); });
+  window.addEventListener('online', refresh);
+})();
+</script>
+<style id="mu-upgrade">
+/* Smoothness and spacing upgrade. Delete this whole block to go back to the old look. */
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{transition:transform .14s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+button:not(:disabled):active{transform:scale(.97)}
+button:focus-visible,a:focus-visible{outline:3px solid #0B8A55;outline-offset:2px}
+.exam-shell-scroll,.subject-tabs,.mk-pass-text,.passage-text{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.card{margin-bottom:14px;box-shadow:0 6px 20px rgba(10,40,28,.07)}
+.btn{min-height:48px}
+.subject-tabs{gap:10px}
+.exam-q-card-v2{padding:16px!important;margin-bottom:12px!important;border-radius:20px!important}
+.exam-options-wrap{gap:10px!important}
+.qa-option{min-height:56px!important;padding:12px 14px!important;line-height:1.5!important}
+.passage-banner{border-radius:16px;padding:12px 14px}
+.q-diagram{max-height:32vh;border-radius:14px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}button:active{transform:none!important}}
 </style>
 </body>
 </html>
