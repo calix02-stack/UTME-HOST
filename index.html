@@ -1,6 +1,88 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script id="mu-keep-files">
+/* A question file is downloaded once, then always read from the phone until storage is cleared. */
+(function () {
+  if (!window.caches || !window.fetch) return;
+  var net = window.fetch.bind(window), busy = {};
+  var tapped = 0, box, timer;
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('[data-action]');
+    if (el && /^(start-|subj-start|w2w-start|lit-chapter|friday-start|mock-full|select-(topic|exam))/.test(el.getAttribute('data-action'))) tapped = Date.now();
+  }, true);
+  function screen(title, note, pct, close) {
+    if (!box) {
+      box = document.createElement('div');
+      box.setAttribute('role', 'status');
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(6,40,26,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;font-family:inherit';
+      box.innerHTML = '<style>@keyframes mu-drop{50%{transform:translateY(12px)}}@keyframes mu-slide{from{margin-left:-40%}to{margin-left:100%}}</style>' +
+        '<div style="font-size:52px;animation:mu-drop 1s infinite">⬇️</div><b style="font-size:19px"></b>' +
+        '<div style="width:100%;max-width:280px;height:10px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden"><i style="display:block;height:100%;background:#FFD166"></i></div>' +
+        '<span style="font-size:14px;line-height:1.5"></span><button type="button" style="border:0;border-radius:12px;padding:12px 26px;font-weight:700">Close</button>';
+      box.querySelector('button').onclick = function () { box.remove(); box = null; };
+      document.body.appendChild(box);
+    }
+    var bar = box.querySelector('i');
+    box.querySelector('b').textContent = title;
+    box.querySelector('span').textContent = note;
+    bar.style.width = pct === null ? '40%' : pct + '%';
+    bar.style.animation = pct === null ? 'mu-slide 1.2s linear infinite' : 'none';
+    box.querySelector('button').style.display = close ? '' : 'none';
+  }
+  function offline() { screen('Internet needed', 'These questions are not on your phone yet. Connect to a good internet connection, then tap Start again.', 0, true); }
+  // Reads the download piece by piece so progress and speed can be shown.
+  function watch(res) {
+    if (!res.body || !res.body.getReader) return Promise.resolve(res);
+    var reader = res.body.getReader(), parts = [], got = 0, t0 = Date.now();
+    var total = res.headers.get('content-encoding') ? 0 : Number(res.headers.get('content-length')) || 0;
+    return (function next() {
+      return reader.read().then(function (r) {
+        if (r.done) return new Response(new Blob(parts), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+        parts.push(r.value); got += r.value.length;
+        var speed = got / 1024 / Math.max((Date.now() - t0) / 1000, 0.1);
+        screen('Downloading questions…', (got / 1048576).toFixed(1) + ' MB' + (total ? ' of ' + (total / 1048576).toFixed(1) + ' MB' : '') + ' • ' + Math.round(speed) + ' KB/s', total ? Math.min(99, Math.round(got / total * 100)) : null);
+        return next();
+      });
+    })();
+  }
+  function download(input) {
+    var show = Date.now() - tapped < 60000;
+    window.__muDl = (window.__muDl || 0) + 1;
+    if (show) { clearTimeout(timer); screen('Downloading questions…', 'Connecting…', null); }
+    return net(input, { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) { if (show && box) screen('Download not available', 'These questions could not be found. Please try again later.', 0, true); return res; }
+      return (show ? watch(res) : Promise.resolve(res)).then(function (full) {
+        if (!show) return full;
+        screen('Download complete ✅', 'Starting…', 100);
+        return new Promise(function (ok) { timer = setTimeout(function () { if (box) { box.remove(); box = null; } ok(full); }, 900); });
+      });
+    }).catch(function (e) { if (show) offline(); throw e; })
+      .finally(function () { window.__muDl--; });
+  }
+  window.fetch = function (input, init) {
+    var u;
+    try { u = new URL(typeof input === 'string' ? input : input.url, location.href); } catch (e) { return net(input, init); }
+    if (u.origin !== location.origin || !/\/questions-[a-z0-9_-]+\.json$/i.test(u.pathname)) return net(input, init);
+    var key = u.origin + u.pathname;
+    var job = busy[key] || (busy[key] = caches.open('myutme-content-v1').then(function (c) {
+      return c.match(key).then(function (hit) {
+        if (hit) return hit;
+        return download(input).then(function (res) {  // no short time limit on the first download
+          if (!res.ok) return res;
+          return res.clone().json().then(function () {
+            return c.put(key, res.clone()).catch(function () {}).then(function () { return res; });
+          }, function () { return res; });
+        });
+      });
+    }, function () { return net(input, init); }));
+    var done = function () { delete busy[key]; };
+    job.then(done, done);
+    return job.then(function (res) { return res.clone(); });
+  };
+})();
+</script>
+
 <script>window.__muInitPath=location.pathname;</script>
 <script id="mu-gh-fallback">
 /* Question files: try the website first; if it is slow (3.5s) or fails, also fetch the same file straight from
@@ -9133,7 +9215,7 @@ window.addEventListener('DOMContentLoaded',function(){
     function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timed out'))},ms);p.then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
     function regular(q){return q&&q.type!=='mock'&&q.type!=='NOVEL (CBT)'}
     function fromFile(subjectId){
-      return fetch('questions-'+subjectId+'.json?v='+Date.now(),{cache:'no-store'}).then(function(r){
+      return fetch('questions-'+subjectId+'.json').then(function(r){
         if(!r.ok)throw new Error('questions-'+subjectId+'.json: HTTP '+r.status);
         return r.json();
       }).then(function(d){
@@ -12006,7 +12088,7 @@ function adminQuestionTotals() {
 function adminEnsureLiveCounts() {
     if (state.waecLoaded || state.__waecLoading) return;
     state.__waecLoading = true;
-    loadLiveQuestionCounts({ fresh: true }).then(function (w) {
+    loadLiveQuestionCounts({}).then(function (w) {
         state.liveQ = w;
         state.waecQCount = w.waec || 0; state.waecBySubject = w.waecBySubject || {};
         state.waecLoaded = true; state.__waecLoading = false; render();
@@ -12018,7 +12100,7 @@ async function loadAllQuestionsForAdmin() {
         let all = await dbGetAll('questions');
         // Pull in the JAMB Novel files (set texts) so the admin sees what is uploaded.
         // Additive only: this never deletes local questions.
-        if (!state.__novelSyncTried && isOnline() && window.OfflineDB && typeof window.OfflineDB.syncAllSubjectFiles === 'function') {
+        if (!state.__novelSyncTried && !(all || []).some(function(q) { return q.type === 'NOVEL (CBT)'; }) && isOnline() && window.OfflineDB && typeof window.OfflineDB.syncAllSubjectFiles === 'function') {
             state.__novelSyncTried = true;
             try {
                 await withNetworkTimeout(window.OfflineDB.syncAllSubjectFiles(NOVEL_SUBJECTS.map(function(x) { return x.id; })), 15000, 'Novel files sync');
@@ -12070,7 +12152,7 @@ function withNetworkTimeout(promise, ms, label) {
     return Promise.race([
         promise,
         new Promise(function(_, reject) {
-            setTimeout(function() { reject(new Error((label || 'Request') + ' timed out')); }, ms);
+            setTimeout(function tick() { if (window.__muDl > 0) return setTimeout(tick, 2000); reject(new Error((label || 'Request') + ' timed out')); }, ms);
         })
     ]);
 }
@@ -17095,7 +17177,7 @@ async function startCbt() {
     // FIX: this whole load used to run with no timeout or error handling —
     // if any OfflineDB call hung or rejected (slow/broken IndexedDB, a
     // stalled sync, etc), state.isLoading was NEVER reset back to false and
-    // the "Loading questions..." overlay stayed on screen forever with no
+    // the "Preparing questions..." overlay stayed on screen forever with no
     // way out. Wrapping in try/catch/finally (same pattern already used in
     // startLiteratureCbt) guarantees the overlay always clears, and each
     // OfflineDB call gets a timeout so one stuck promise can't hang the
@@ -17173,12 +17255,12 @@ async function startCbt() {
 
     if (__loadStale(__lt)) { render(); return; }
     if (isFull && missingSubjects.length) {
-        showToast('No questions yet for ' + missingSubjects.join(', ') + '.', 'error');
+        showToast('Still preparing ' + missingSubjects.join(', ') + '. Keep your internet on and tap Start again shortly.', 'error');
         render();
         return;
     }
     if (allQuestions.length === 0) {
-        showToast('No questions yet for these subjects.', 'error');
+        showToast('Questions are not ready on this phone yet. Keep your internet on and tap Start again shortly.', 'error');
         render();
         return;
     }
@@ -19721,7 +19803,7 @@ function renderApp() {
 
     let loadingOverlay = '';
     if (state.isLoading) {
-        loadingOverlay = '<div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);animation:fadeIn 0.2s ease"><div style="background:var(--card-bg);border-radius:14px;padding:24px;text-align:center;max-width:280px"><div class="spinner" style="width:32px;height:32px;border:3px solid var(--line);border-top:3px solid var(--green);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 10px"></div><p style="font-size:13px;color:var(--ink)">Loading questions...</p><button type="button" data-load-cancel="1" style="margin-top:14px;padding:9px 22px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:700">Cancel</button></div></div>';
+        loadingOverlay = '<div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);animation:fadeIn 0.2s ease"><div style="background:var(--card-bg);border-radius:14px;padding:24px;text-align:center;max-width:280px"><div class="spinner" style="width:32px;height:32px;border:3px solid var(--line);border-top:3px solid var(--green);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 10px"></div><p style="font-size:13px;color:var(--ink)">Preparing questions...</p><button type="button" data-load-cancel="1" style="margin-top:14px;padding:9px 22px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:700">Cancel</button></div></div>';
     }
 
     return (
@@ -26371,7 +26453,7 @@ function renderAdminOverview() {
     }
 
     return (
-        '<div class="adm-total"><div><span>Total questions in the bank</span><b>' + fmtNum(grandTotal) + '</b></div><span style="text-align:right">incl. ' + fmtNum(modeCounts.topic) + '<br>topic questions</span></div>' +
+        '<div class="adm-total"><div><span>Total questions in the bank</span><b>' + (grandTotal ? fmtNum(grandTotal) : 'Preparing questions…') + '</b></div><span style="text-align:right">incl. ' + fmtNum(modeCounts.topic) + '<br>topic questions</span></div>' +
         '<p class="section-label">Question Counts by Mode</p>' +
         '<div class="admin-mode-card" data-action="admin-view-questions" data-type="cbt">' +
         '<div class="mode-info">' +
@@ -27042,7 +27124,7 @@ function renderAdminTopicManagement() {
 
     if (!state.admin.adminTopicQuestionsLoaded) {
         loadAdminTopicQuestions(state.admin.adminSelectedTopicId);
-        return body + '<div class="loading-spinner"><div class="spinner"></div><p>Loading questions...</p></div>';
+        return body + '<div class="loading-spinner"><div class="spinner"></div><p>Preparing questions...</p></div>';
     }
 
     body += '<p class="section-label" style="margin-top:12px">Questions in this topic</p>';
@@ -32541,7 +32623,7 @@ async function loadLiveQuestionCounts(opts) {
     if (!opts.fresh && !opts.waecOnly) {
         try {
             var saved = JSON.parse(localStorage.getItem(QCOUNT_KEY) || 'null');
-            if (saved && saved.counts && Date.now() - saved.ts < 6 * 3600 * 1000) return saved.counts;
+            if (saved && saved.counts) return saved.counts;
         } catch (e) {}
     }
     var c = { cbt: 0, exam: 0, mock: 0, novel: 0, other: 0, topic: 0, waec: 0, waecBySubject: {}, neco: 0, necoBySubject: {}, ok: 0 };
@@ -38194,30 +38276,6 @@ button:focus-visible{outline:3px solid #e5a100;outline-offset:2px}
 }
 @media (prefers-reduced-motion:reduce){html,.exam-shell-scroll{scroll-behavior:auto}.mode-card-v2,.ph-mode-card,.course-card,.cx-card,.faq-item{animation:none!important}}
 </style>
-<script>
-/* One-time refresh of saved questions after an update. Change QUESTIONS_VERSION whenever you upload new question files. */
-(function () {
-  var QUESTIONS_VERSION = '2027-01-02', KEY = 'mu_questions_version', busy = false;
-  function refresh() {
-    try {
-      if (busy || !navigator.onLine || !window.OfflineDB || !window.dbGetAll) return;
-      if (localStorage.getItem(KEY) === QUESTIONS_VERSION) return;
-      busy = true;
-      window.dbGetAll('questions').then(function (rows) {
-        var ids = {};
-        (rows || []).forEach(function (q) { if (q.subject_id) ids[q.subject_id] = 1; });
-        return window.OfflineDB.reconcileAllSubjectFiles(Object.keys(ids));
-      }).then(function (res) {
-        var failed = Object.keys(res).some(function (k) { return res[k] && res[k].status === 'error'; });
-        if (!failed) localStorage.setItem(KEY, QUESTIONS_VERSION);
-        busy = false;
-      }).catch(function () { busy = false; });
-    } catch (e) { busy = false; }
-  }
-  window.addEventListener('load', function () { setTimeout(refresh, 4000); });
-  window.addEventListener('online', refresh);
-})();
-</script>
 <style id="mu-upgrade">
 /* Smoothness and spacing upgrade. Delete this whole block to go back to the old look. */
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -38252,6 +38310,51 @@ button:focus-visible,a:focus-visible{outline:3px solid #0B8A55;outline-offset:2p
 .bottom-nav-item{flex:1 1 0;min-width:0}
 .home-reference-hero{border-bottom:4px solid var(--mu-gold)!important}
 </style>
+<script id="mu-keep-db">
+/* Saved questions are used first and are never deleted by a sync. */
+window.addEventListener('DOMContentLoaded', function () {
+  var O = window.OfflineDB;
+  if (!O || !O.getQuestionsOffline) return;
+  var load = O.loadQuestionsOffline.bind(O), ensure = O.ensureSubjectLocal.bind(O);
+  function saved(type, id) {
+    return new Promise(function (ok) {
+      setTimeout(function () { ok([]); }, 4000);
+      O.getQuestionsOffline(type, id).then(function (r) { ok(r || []); }, function () { ok([]); });
+    });
+  }
+  function has(id) {
+    return Promise.all(['cbt', 'exam', 'mock', 'NOVEL (CBT)'].map(function (t) { return saved(t, id); }))
+      .then(function (a) { return a.some(function (r) { return r.length; }); });
+  }
+  O.loadQuestionsOffline = function (type, id, year, limit) {
+    return saved(type, id).then(function (rows) {
+      if (year !== undefined && year !== null) rows = rows.filter(function (q) { return q.year === year; });
+      if (!rows.length) return load(type, id, year, limit);
+      if (!limit) return rows;
+      for (var i = rows.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = rows[i]; rows[i] = rows[j]; rows[j] = t; }
+      return rows.slice(0, limit);
+    });
+  };
+  O.ensureSubjectLocal = function (id) {
+    var mark = 'mu_saved_' + id;
+    return has(id).then(function (yes) {
+      if (yes && localStorage.getItem(mark)) return { ok: true, count: 0 };
+      return ensure(id).then(function (r) { if (r && r.ok && !r.notFound) localStorage.setItem(mark, '1'); return r; });
+    });
+  };
+  function fill(ids) {
+    var out = { __networkReached: true };
+    return ids.reduce(function (chain, id) {
+      return chain.then(function () { return has(id); }).then(function (yes) {
+        if (yes) { out[id] = { status: 'reconciled' }; return; }
+        return O.ensureSubjectLocal(id).then(function (r) { out[id] = { status: r.ok ? 'reconciled' : 'error' }; });
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+  O.reconcileAllSubjectFiles = fill;
+  O.syncAllSubjectFiles = fill;
+});
+</script>
 </body>
 </html>
 
